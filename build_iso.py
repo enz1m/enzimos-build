@@ -70,7 +70,7 @@ COMPONENTS = (
     'enzimos-llama-vulkan', 'enzimos-whisper-cpu', 'enzimos-sherpa-onnx-cpu', 'enzimos-ai-models', 'enzimos-streaming-speech',
     'enzimos-files', 'enzimos-text', 'enzimos-terminal', 'enzimos-store',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
-    'enzimos-iso-desktop', 'enzimos-iso-runtime-layout',
+    'enzimos-desktop-runtime', 'enzimos-iso-runtime-layout',
 )
 SURFACE_TOUCH = 'enzimos-ipts-dkms'
 SURFACE_ARCH = ('dkms', 'linux-headers', 'linux-lts-headers')
@@ -227,16 +227,7 @@ def host(args):
         raise SystemExit(f'at least 60 GB of free space is needed in {work}')
     root = prepare_root(work, args.arch_mirror)
     options = json.dumps({'label': args.label, 'arch_mirror': args.arch_mirror, 'enzimos_url': args.enzimos_url,
-                          'fast': args.fast, 'no_flatpak': args.no_flatpak, 'secure_key': bool(args.secure_key),
-                          'custom_desktop': bool(args.desktop)})
-    custom = work / 'desktop.input'
-    if custom.exists():
-        shutil.rmtree(custom)
-    if args.desktop:
-        if not (Path(args.desktop) / 'usr/share/enzui/SOURCE-REVISION').is_file():
-            raise SystemExit(f'{args.desktop} is not a desktop stage (see OUTPUT/work/build/desktop)')
-        log(f'using the desktop stage in {args.desktop}')
-        run('cp', '-a', '--reflink=auto', Path(args.desktop).resolve(strict=True), custom)
+                          'fast': args.fast, 'no_flatpak': args.no_flatpak, 'secure_key': bool(args.secure_key)})
     for key in ('secure_key', 'secure_certificate'):
         if getattr(args, key):
             shutil.copyfile(getattr(args, key), work / f'{key}.input')
@@ -363,8 +354,8 @@ def enzimos_packages(work, base_url):
                 continue
             raise SystemExit(f'{name} is not published in {", ".join(ENZIMOS_REPOSITORIES)}')
         chosen[name] = best
-    if vercmp(chosen['enzimos-rust-installer'][1]['version'], '0.2.1-6') < 0:
-        raise SystemExit('the published installer must support archive keyring media')
+    if vercmp(chosen['enzimos-rust-installer'][1]['version'], '0.2.3-2') < 0:
+        raise SystemExit('the published installer must support package-owned desktop media')
     files = target / 'packages'
     files.mkdir(exist_ok=True)
     result = {}
@@ -396,9 +387,9 @@ def requested_packages(components):
     for record in components.values():
         native.update(bare(p) for p in record['provides'])
     for name, record in components.items():
-        if name in ('enzimos-iso-desktop', 'enzimos-iso-runtime-layout', 'enzimos-recovery-env', SURFACE_TOUCH):
+        if name in ('enzimos-iso-runtime-layout', 'enzimos-recovery-env', SURFACE_TOUCH):
             continue
-        names.update(bare(d) for d in record['depends'] if bare(d) not in native)
+        names.update(d for d in record['depends'] if bare(d) not in native)
     return sorted(names)
 
 
@@ -502,7 +493,7 @@ def inside(options):
     for name in ('flathub.flatpakrepo',):
         fetch(FLATHUB_DESCRIPTOR, work / name)
     run('chown', '-R', f'{BUILDER}:{BUILDER}', work / 'cohort', work / 'enzimos', work / 'flathub.flatpakrepo',
-        work / 'tmp', *[work / f'{k}.input' for k in ('secure_key', 'secure_certificate', 'desktop')
+        work / 'tmp', *[work / f'{k}.input' for k in ('secure_key', 'secure_certificate')
                         if (work / f'{k}.input').exists()])
     (work / 'tmp').chmod(0o1777)
     for stale in ('build', 'result.json'):
@@ -546,9 +537,7 @@ def assemble(options):
     build = work / 'build'
     components = json.loads((work / 'enzimos-packages.json').read_text())
     packages = {name: Path(record['path']) for name, record in components.items()}
-    desktop = extract_data(packages.pop('enzimos-iso-desktop'), build / 'desktop', 'desktop')
-    if options.get('custom_desktop'):
-        desktop = work / 'desktop.input'
+    desktop_package = packages.pop('enzimos-desktop-runtime')
     layout = extract_data(packages.pop('enzimos-iso-runtime-layout'), build / 'runtime-layout', 'runtime-layout')
     recovery = packages.pop('enzimos-recovery-env')
     surface_touch = packages.pop(SURFACE_TOUCH, None)
@@ -575,8 +564,8 @@ def assemble(options):
     apps = reports.pop('app_builds')
     report = build_install_iso.build(
         None, cohort, policy, cohort / 'keyring', cohort / 'trust-lock.json', build / 'iso', label,
-        desktop=desktop, recovery_env_build=recovery_report, app_builds=apps, runtime_repos=layout,
-        surface_touch_package=surface_touch, **flatpak, **secure, **reports)
+        recovery_env_build=recovery_report, app_builds=apps, runtime_repos=layout,
+        surface_touch_package=surface_touch, desktop_package=desktop_package, **flatpak, **secure, **reports)
     iso = Path(report['iso'])
     (build / 'result.json').write_text(json.dumps({
         'iso': str(iso.relative_to(work)), 'iso_sha256': report['iso_sha256'], 'iso_bytes': report['iso_bytes'],
@@ -597,8 +586,6 @@ def main():
     parser.add_argument('--no-flatpak', action='store_true', help='leave out the offline Flatpak apps')
     parser.add_argument('--secure-key', type=Path, help='owner Secure Boot signing key (PEM)')
     parser.add_argument('--secure-certificate', type=Path, help='owner Secure Boot certificate (PEM)')
-    parser.add_argument('--desktop', type=Path,
-                        help='use this desktop stage instead of the published one (start from OUTPUT/work/build/desktop)')
     parser.add_argument('--inside', help=argparse.SUPPRESS)
     parser.add_argument('--assemble', help=argparse.SUPPRESS)
     args = parser.parse_args()

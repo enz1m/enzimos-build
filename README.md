@@ -40,11 +40,12 @@ A first build downloads about 7 GB and uses about 32 GB in the work directory
 the offline apps. Supply `--secure-key` and `--secure-certificate` to sign the
 boot files for firmware that trusts your own Secure Boot key.
 
-The signed `enzimos-iso-desktop` stage carries the Shell build's private
-Xwayland companion to both the live and installed desktops. For stages with
-an Xwayland pin, the assembler checks its executable, license and runtime
-packages against the desktop build's receipt and the Arch package cohort.
-The media manifest records the admitted Xwayland build.
+The signed `enzimos-desktop-runtime` package supplies the live desktop and
+installs through pacman on the target. It includes the private compositor,
+aquamarine, the matching scene plugin, the Shell, portal backends and the
+private Xwayland companion. The assembler checks the companion executable,
+license and runtime packages against the desktop build receipt and the Arch
+cohort. Installer 0.2.3-2 or newer is required.
 
 ### Check the image in a VM
 
@@ -72,17 +73,11 @@ The installer also reserves a 4 GiB boot partition for kernels and recovery,
 snapshots and updates. Swap uses 1–8 GiB based on detected RAM or the explicit
 unattended swap size.
 
-### Add your own files
+### Build with a development desktop package
 
-The desktop stage is the file tree copied onto the live and installed
-systems. After a first build, copy the published stage from
-`OUTPUT/work/build/desktop`, change the copy and build again with it:
-
-```sh
-sudo cp -a ~/enzimos-iso/work/build/desktop ~/my-desktop
-# add or change files under ~/my-desktop (as root: the stage keeps root-only files)
-sudo python3 build_iso.py --output ~/enzimos-iso --desktop ~/my-desktop
-```
+Use `build_install_iso.py --desktop-package ARCHIVE` with the reviewed native
+package reports and Arch cohort. `build_iso.py` takes the signed desktop
+package from the system repository.
 
 ### Surface touch and pen
 

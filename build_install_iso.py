@@ -422,8 +422,10 @@ def write_media_checksums(media):
     (media/'SHA256SUMS').write_text(''.join(entries))
 
 
-def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, desktop=None, backend_build=None, flatpak=None, update_build=None, secure_key=None, secure_certificate=None, mcp_build=None, ai_build=None, activity_build=None, store_build=None, permissions_build=None, harness_build=None, developer_build=None, remote_build=None, background_build=None, terminal_build=None, installer_build=None, monitor_build=None, portal_build=None, greetd_build=None, recovery_env_build=None, enzimos_flatpak=None, app_builds=None, keyring_build=None, phone_build=None, mount_build=None, aft_build=None, icon_theme_build=None, archive_keyring_build=None, *, runtime_repos=RUNTIME_REPOS, surface_touch_package=None):
+def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, desktop=None, backend_build=None, flatpak=None, update_build=None, secure_key=None, secure_certificate=None, mcp_build=None, ai_build=None, activity_build=None, store_build=None, permissions_build=None, harness_build=None, developer_build=None, remote_build=None, background_build=None, terminal_build=None, installer_build=None, monitor_build=None, portal_build=None, greetd_build=None, recovery_env_build=None, enzimos_flatpak=None, app_builds=None, keyring_build=None, phone_build=None, mount_build=None, aft_build=None, icon_theme_build=None, archive_keyring_build=None, *, runtime_repos=RUNTIME_REPOS, surface_touch_package=None, desktop_package=None):
     if not installer_build:raise Invalid('native installer package summary required for current live wrappers')
+    if desktop_package and desktop:
+        raise Invalid('choose the managed desktop archive or a legacy development stage')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}', label):
         raise Invalid('ISO label must be a single portable filename component')
     if background_build:require_background_mcp(mcp_build)
@@ -458,6 +460,10 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             if replaced - {r['name'] for r in verified['packages']} - ({'gnome-keyring'} if keyring_build else set()):raise Invalid('replaced Arch package missing from the reviewed cohort')
         target_packages = [r for r in verified['packages'] if r['name'] not in replaced]
         if replaced:replaced_dependents(cohort, target_packages, replaced)
+        if desktop_package:
+            import desktop_package as managed_desktop
+            desktop = out/'desktop-runtime'
+            desktop_package_receipt, desktop_package_files = managed_desktop.unpack(desktop_package, desktop)
         if not desktop:raise Invalid('the live installer system needs the desktop stage (graphical installer)')
         if (Path(desktop)/'usr/lib/enzui/bin/enzui-keyring-prompt').is_file() and not keyring_build:
             raise Invalid('oo7 keyring package required for this desktop')
@@ -480,6 +486,8 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         media = stage/'enzimos';(media/'packages').mkdir(parents=True)
         installer_runtime = native_rust['installer']
         installer_version = (*map(int, installer_runtime['version'].split('.')), installer_runtime['release'])
+        if desktop_package and (not xwayland or installer_version < (0, 2, 3, 2)):
+            raise Invalid('managed desktop requires its Xwayland companion and installer 0.2.3-2 or newer')
         surface_names = {r['name'] for r in target_packages if r.get('surface_touch_only')}
         if bool(surface_touch_package) != bool(surface_names):
             raise Invalid('IPTS package and conditional Arch build cohort must be supplied together')
@@ -535,7 +543,13 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
                 owned.update(listed.keys() if isinstance(listed, dict) else listed)
         if xwayland and owned.intersection({XWAYLAND_BINARY, XWAYLAND_COPYING}):
             raise Invalid('native package would replace an admitted Xwayland companion file')
-        desktop_files = desktop_archive(desktop, media, frozenset(owned)) if desktop else 0
+        if desktop_package:
+            if overlap := desktop_package_files & owned:
+                raise Invalid('desktop package duplicates native package files: ' + ', '.join(sorted(overlap)))
+            managed_desktop.stage(desktop_package, desktop_package_receipt, media)
+            desktop_files = 0
+        else:
+            desktop_files = desktop_archive(desktop, media, frozenset(owned))
         os.link(live['squashfs'], media/'live.sfs')
         backend = None
         if backend_build:
@@ -582,6 +596,8 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         manifest = {'native_rust':native_rust, 'native_apps':native_apps, 'activity_service':activity, 'ai_runtime':ai_runtime, 'secure_media':secure_media, 'schema': 1, 'label': label, 'development_artifact': True, 'release_authorized': False, 'native_policy': {'release': pbuild['release'], 'sha256': pbuild['sha256']},
                     'cohort_plan_sha256': digest(cohort/'resolution/resolution.json'), 'package_count': len(names), 'nvidia_conditional': sorted(nvidia & set(by_name)), 'trust_lock_sha256': digest(trust_lock),
                     'review_before': lock['review_before'], 'kernel': live['kernel'], 'live': {'packages': live['packages'], 'excluded': live['excluded'], 'graphical_installer': True, 'native_installer': native_installer}, 'installer_sha256': digest(out/'live/root/usr/lib/enzimos-installer/enzimos-install.sh'), 'desktop_preview_files': desktop_files, 'flatpaks': flatpaks, **enzimos_flatpaks, 'update_client': None if updater is None else {'release':updater['release'],'sha256':updater['sha256']}, **({} if recovery_env is None else {'recovery_env': recovery_env}), 'mcp_center': None if broker is None else {'release':broker['release'],'sha256':broker['sha256']}, 'backend': None if backend is None else {'release': backend['release'], 'sha256': backend['sha256']}}
+        if desktop_package:
+            manifest['desktop_package'] = desktop_package_receipt
         if xwayland:
             manifest['desktop_xwayland'] = xwayland
         if surface_touch_package:
@@ -626,7 +642,7 @@ def main(argv=None):
     parser.add_argument('--assembly', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--label', default='dev')
     for name in (
-        'desktop', 'backend-build', 'flatpak', 'update-build', 'mcp-build', 'ai-build',
+        'desktop', 'desktop-package', 'backend-build', 'flatpak', 'update-build', 'mcp-build', 'ai-build',
         'activity-build', 'secure-key', 'secure-certificate', 'store-build', 'permissions-build',
         'harness-build', 'developer-build', 'remote-build', 'background-build', 'terminal-build',
         'monitor-build', 'portal-build', 'greetd-build', 'keyring-build', 'phone-build',
