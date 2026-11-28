@@ -23,7 +23,7 @@ FILES = {'org.enzimos.System1.conf': 'usr/share/dbus-1/system.d/org.enzimos.Syst
          'org.enzimos.System1.service': 'usr/share/dbus-1/system-services/org.enzimos.System1.service'}
 
 
-def paired_inputs(policy_report, runtime_summary):
+def paired_inputs(policy_report, runtime_summary, *, expected_elfs):
     """Return the versions of the native policy and its matching Rust runtime."""
     if policy_report is None or runtime_summary is None:
         raise Invalid('paired native policy report and Rust runtime summary required')
@@ -32,7 +32,7 @@ def paired_inputs(policy_report, runtime_summary):
     runtime_version = candidate.get('version')
     if (runtime.get('result') != 'PASS' or candidate.get('package_name') != 'enzimos-rust-packages'
             or not isinstance(runtime_version, str) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*', runtime_version)
-            or candidate.get('elf_count') != 10 or digest(runtime_archive(runtime_summary, candidate['package'])) != candidate.get('sha256')):
+            or candidate.get('elf_count') != expected_elfs or digest(runtime_archive(runtime_summary, candidate['package'])) != candidate.get('sha256')):
         raise Invalid('paired native backend runtime package required')
 
     policy = json.loads(Path(policy_report).read_text())
@@ -67,8 +67,11 @@ def backend_recipe(template, policy_version, runtime_version):
 
 def build_backend(output, release=1, *, policy_report=None, runtime_summary=None, packages=PACKAGES):
     if os.geteuid() == 0:raise Invalid('unprivileged package build required')
-    policy, policy_version, candidate = paired_inputs(policy_report, runtime_summary)
     packages = Path(packages).resolve(strict=True)
+    spec = json.loads((packages/'packaging/rust/runtime.json').read_text())
+    policy, policy_version, candidate = paired_inputs(
+        policy_report, runtime_summary, expected_elfs=len(spec['binaries'])
+    )
     activation = packages / 'system-backend'
     recipe = backend_recipe((activation/'PKGBUILD.in').read_text(), policy_version, candidate['version'])
     constrain_job(cpu_limit=8)

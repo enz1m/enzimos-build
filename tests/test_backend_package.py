@@ -50,20 +50,22 @@ class BackendPackageTests(unittest.TestCase):
             runtime_summary = root/'runtime.json'
             candidate = {
                 'package_name': 'enzimos-rust-packages', 'version': '0.2.0-2',
-                'elf_count': 10, 'package': runtime.name,
+                'elf_count': 11, 'package': runtime.name,
                 'sha256': hashlib.sha256(runtime.read_bytes()).hexdigest(),
             }
             summary = {'result': 'PASS', 'packages': {'packages': candidate}}
             runtime_summary.write_text(json.dumps(summary))
-            _, policy_version, runtime_record = package.paired_inputs(policy_report, runtime_summary)
+            _, policy_version, runtime_record = package.paired_inputs(policy_report, runtime_summary, expected_elfs=11)
             recipe = package.backend_recipe((package.SOURCE/'PKGBUILD.in').read_text(),
                                             policy_version, runtime_record['version'])
             self.assertIn("'enzimos-native-policy=0.1.0-155'", recipe)
             self.assertIn("'enzimos-rust-packages=0.2.0-2'", recipe)
+            with self.assertRaisesRegex(Invalid, 'paired native backend runtime package required'):
+                package.paired_inputs(policy_report, runtime_summary, expected_elfs=10)
             candidate['version'] = '0.2.0-1'
             runtime_summary.write_text(json.dumps(summary))
             with self.assertRaisesRegex(Invalid, 'native policy requires a different Rust runtime'):
-                package.paired_inputs(policy_report, runtime_summary)
+                package.paired_inputs(policy_report, runtime_summary, expected_elfs=11)
 
 
 if __name__ == '__main__':unittest.main()

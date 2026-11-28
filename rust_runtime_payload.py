@@ -11,7 +11,6 @@ from contract import Invalid, runtime_archive
 COMPONENTS={'packages':'enzimos-rust-packages','installer':'enzimos-rust-installer',
             'remote-access':'enzimos-rust-remote-access','recovery-ui':'enzimos-rust-recovery-ui',
             'updates':'enzimos-rust-updates'}
-COUNTS={'packages':10,'installer':2,'remote-access':5,'recovery-ui':6,'updates':2}
 
 
 def owned_paths(repository_root):
@@ -28,12 +27,18 @@ def owned_paths(repository_root):
 def stage(summary_path, media, repository_root):
     summary=json.loads(Path(summary_path).read_text())
     records=summary.get('packages',{})
-    if summary.get('result')!='PASS' or set(records)!=set(COMPONENTS) or summary.get('elf_count')!=25 or summary.get('automatic_activation') is not False:
+    if summary.get('result')!='PASS' or set(records)!=set(COMPONENTS) or summary.get('automatic_activation') is not False:
         raise Invalid('complete reviewed five-component Rust runtime required')
+    specs = {
+        component: json.loads((Path(repository_root)/('enzimos-'+component)/'packaging/rust/runtime.json').read_text())
+        for component in COMPONENTS
+    }
+    if summary.get('elf_count') != sum(len(spec['binaries']) for spec in specs.values()):
+        raise Invalid('summary ELF count differs from the runtime recipes')
     result={}
     for component,name in COMPONENTS.items():
         record=records[component]
-        spec=json.loads((Path(repository_root)/('enzimos-'+component)/'packaging/rust/runtime.json').read_text())
+        spec=specs[component]
         package=runtime_archive(summary_path, record['package'])
         version = record.get('version')
         upstream = {
@@ -42,7 +47,7 @@ def stage(summary_path, media, repository_root):
         }.get(component, r'0\.2\.0')
         match = re.fullmatch(rf'({upstream})-([1-9][0-9]{{0,3}})', version) if isinstance(version, str) else None
         if (record.get('package_name')!=name or match is None
-                or record.get('automatic_activation') is not False or record.get('elf_count')!=COUNTS[component]
+                or record.get('automatic_activation') is not False or record.get('elf_count')!=len(spec['binaries'])
                 or package.is_symlink() or not package.is_file() or not 0<package.stat().st_size<=128*1024**2):
             raise Invalid('paired Rust runtime package identity')
         with package.open('rb') as stream:
@@ -51,7 +56,7 @@ def stage(summary_path, media, repository_root):
         binding_path=f'usr/share/enzimos/rust-candidates/{component}/build.json'
         license_path=f'usr/share/licenses/{name}/LICENSE'
         expected=set(binary_paths.values())|set(resources)|{binding_path,license_path}
-        if len(binary_paths)!=COUNTS[component] or len(expected)!=len(binary_paths)+len(resources)+2:
+        if len(expected)!=len(binary_paths)+len(resources)+2:
             raise Invalid('Rust runtime recipe registry differs')
         files={};seen=set();total=0;info=None
         with tarfile.open(package,'r|zst') as archive:

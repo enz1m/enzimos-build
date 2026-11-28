@@ -2,8 +2,10 @@
 import hashlib,io,json,tarfile,tempfile,unittest
 from pathlib import Path
 from contract import Invalid
-from rust_runtime_payload import COMPONENTS,COUNTS,owned_paths,stage
+from rust_runtime_payload import COMPONENTS,owned_paths,stage
 from build_install_iso import desktop_archive
+
+COUNTS = {'packages': 11, 'installer': 2, 'remote-access': 5, 'recovery-ui': 6, 'updates': 2}
 
 class RuntimePayloadTests(unittest.TestCase):
     def fixture(self,root,mutate=None,versions=None):
