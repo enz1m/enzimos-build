@@ -422,7 +422,7 @@ def write_media_checksums(media):
     (media/'SHA256SUMS').write_text(''.join(entries))
 
 
-def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, desktop=None, backend_build=None, flatpak=None, update_build=None, secure_key=None, secure_certificate=None, mcp_build=None, ai_build=None, activity_build=None, store_build=None, permissions_build=None, harness_build=None, developer_build=None, remote_build=None, background_build=None, terminal_build=None, installer_build=None, monitor_build=None, portal_build=None, greetd_build=None, recovery_env_build=None, enzimos_flatpak=None, app_builds=None, keyring_build=None, phone_build=None, mount_build=None, aft_build=None, icon_theme_build=None, archive_keyring_build=None, *, runtime_repos=RUNTIME_REPOS, surface_touch_package=None, desktop_package=None):
+def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, desktop=None, backend_build=None, flatpak=None, update_build=None, secure_key=None, secure_certificate=None, mcp_build=None, ai_build=None, activity_build=None, store_build=None, permissions_build=None, harness_build=None, developer_build=None, remote_build=None, background_build=None, terminal_build=None, installer_build=None, monitor_build=None, portal_build=None, greetd_build=None, recovery_env_build=None, enzimos_flatpak=None, app_builds=None, keyring_build=None, phone_build=None, mount_build=None, aft_build=None, icon_theme_build=None, archive_keyring_build=None, *, runtime_repos=RUNTIME_REPOS, surface_touch_package=None, desktop_package=None, secure_shim=None):
     if not installer_build:raise Invalid('native installer package summary required for current live wrappers')
     if desktop_package and desktop:
         raise Invalid('choose the managed desktop archive or a legacy development stage')
@@ -586,9 +586,10 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
                 native_apps[component] = stage_native_app(build_report, media, component)
         secure_media = None
         if bool(secure_key) != bool(secure_certificate):raise Invalid('both owner signing inputs required')
+        if secure_shim and not secure_key:raise Invalid('shim requires media signing inputs')
         if secure_key:
-            from signed_install_media import prepare
-            secure_media=prepare(out/'live/root',stage,out,live['vmlinuz'],live['initrd'],live['rescue_initrd'],secure_key,secure_certificate)
+            from signed_install_media import prepare, stage_inputs
+            secure_media = stage_inputs(stage, secure_certificate, secure_shim)
         for component in native_rust:
             destination=media/('rust-'+component+'.pkg.tar.zst')
             shutil.copyfile(runtime_admission/destination.name, destination)
@@ -618,6 +619,10 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             manifest['storage_payload'] = measure(media)
         (media/'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
         write_media_checksums(media)
+        if secure_media:
+            report['signed_boot_artifacts'] = prepare(
+                out/'live/root', stage, out, live['vmlinuz'], live['rescue_initrd'],
+                secure_key, secure_certificate, secure_shim)
         run_command(xorriso(stage, out), out, 'xorriso', 900)
         iso = out/'enzimos.iso'
         # Hybrid USB boot on BIOS: Limine's stage 1 into the ISO's protective MBR.
@@ -643,7 +648,7 @@ def main(argv=None):
     parser.add_argument('--label', default='dev')
     for name in (
         'desktop', 'desktop-package', 'backend-build', 'flatpak', 'update-build', 'mcp-build', 'ai-build',
-        'activity-build', 'secure-key', 'secure-certificate', 'store-build', 'permissions-build',
+        'activity-build', 'secure-key', 'secure-certificate', 'secure-shim', 'store-build', 'permissions-build',
         'harness-build', 'developer-build', 'remote-build', 'background-build', 'terminal-build',
         'monitor-build', 'portal-build', 'greetd-build', 'keyring-build', 'phone-build',
         'mount-build', 'aft-build', 'icon-theme-build', 'archive-keyring-build', 'recovery-env-build',

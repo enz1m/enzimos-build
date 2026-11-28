@@ -73,6 +73,67 @@ The installer also reserves a 4 GiB boot partition for kernels and recovery,
 snapshots and updates. Swap uses 1–8 GiB based on detected RAM or the explicit
 unattended swap size.
 
+### Build signed UEFI media
+
+For an owner-managed machine, provide a private PEM key and its X.509 PEM
+certificate using `--secure-key` and `--secure-certificate`. Firmware must
+trust that certificate in its UEFI signature database (`db`) to launch the
+media directly. The live installer and its rescue environment are unified
+kernel images (UKIs) with embedded command lines and initrds. The live
+initrd binds the squashfs and the installer checksum list to the signed UKI.
+
+For the experimental shim/MOK profile, also pass `--secure-shim SHIM_DIR`.
+Obtain Debian's `shim-signed 1.51+16.1-2` and
+`shim-helpers-amd64-signed 1+16.1+2` for amd64 from a signature-verified Debian
+repository. Extract their files into a new input directory as follows.
+
+| Input file | Path in the Debian package |
+| --- | --- |
+| `shimx64.efi.signed` | `usr/lib/shim/shimx64.efi.signed` |
+| `mmx64.efi.signed` | `usr/lib/shim/mmx64.efi.signed` |
+| `shim-signed.copyright` | `usr/share/doc/shim-signed/copyright` |
+| `shim-helpers-amd64-signed.copyright` | `usr/share/doc/shim-helpers-amd64-signed/copyright` |
+
+The assembler checks the exact reviewed bytes before including them. Build on
+a trusted signing workstation with a mode-0600 private key. The public build
+entry point stages signing inputs in a private temporary filesystem.
+
+```sh
+sudo python3 build_iso.py --output /build/enzimos-secure-media \
+    --secure-key /private/media.key --secure-certificate /private/media.pem \
+    --secure-shim /private/reviewed-debian-shim
+```
+
+The shim profile uses firmware trust in the Microsoft third-party UEFI
+CA and requires an attended enrollment of the media certificate with
+MokManager on the first boot from the medium. Acknowledge shim's initial
+verification failure, press a key when prompted, then choose **Enroll key from
+disk → ENZIMOS_EFI → enzimOS.cer**. Choose **View key 0** and compare the
+displayed SHA-1 fingerprint with the release's separately published enrollment
+fingerprint. Confirm with **Continue → Yes → Reboot**. Use the release's SHA-256
+fingerprint to verify the DER file independently.
+
+For an encrypted erase installation, enable **Secure Boot** in the installer and
+confirm that you saved the displayed disk recovery key. The installer creates
+a separate per-machine key and adds a boot entry that runs shim. At the first
+restart, press a key when shim prompts and choose **Enroll key from disk**.
+From the installed EFI System Partition, choose **EFI → enzimos → owner.cer**.
+Check the fingerprint shown by MokManager against the installer result,
+then choose **Continue → Yes → Reboot**. Firmware PK, KEK and db keep their
+existing trust policy. The installer keeps the opt-in control unavailable for alongside layouts until
+the Windows and BitLocker boot flow is qualified.
+
+The machine key resides in the LUKS-encrypted, root-owned control volume.
+Only the public certificate and signed EFI images are on the installed ESP.
+The media key stays on the signing workstation. The earlier manually
+provisioned firmware-db installation still uses
+`/run/enzimos-owner-key/{owner.key,owner.crt,owner.cer}` on the live system.
+
+The builder produces the unsigned ISO when invoked without signing flags.
+Qualify the signed media and installed update and recovery paths, driver
+loading and the intended firmware revocation coverage before promoting this
+profile to production.
+
 ### Build with a development desktop package
 
 Use `build_install_iso.py --desktop-package ARCHIVE` with the reviewed native

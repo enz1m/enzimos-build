@@ -50,7 +50,7 @@ ARCH_REPOSITORIES = ('core', 'extra', 'multilib')
 # Build root tools (the ISO assembler runs these unprivileged inside it).
 TOOLS = ('python', 'bubblewrap', 'fakeroot', 'libarchive', 'squashfs-tools', 'xorriso', 'zstd',
          'gnupg', 'flatpak', 'ostree', 'openssl', 'util-linux', 'pacman', 'archlinux-keyring',
-         'mkinitcpio')
+         'mkinitcpio', 'mtools')
 # The seed purpose whose reviewed package set the media carry.
 PURPOSE = 'install-media-desktop-login-not-release-payload'
 # Arch packages the enzimOS components need beyond the reviewed set.
@@ -150,7 +150,7 @@ def mount(source, target, fstype=None, flags=0):
 MS_RDONLY, MS_REMOUNT, MS_BIND, MS_REC, MS_PRIVATE = 1, 32, 4096, 16384, 1 << 18
 
 
-def enter_root(root, work, source):
+def enter_root(root, work, source, signing_inputs):
     """Make ROOT the process root in a private mount namespace (pivot_root, not
     chroot, so the unprivileged build can still create user namespaces)."""
     if libc.unshare(0x00020000):
@@ -163,6 +163,14 @@ def enter_root(root, work, source):
     mount('/sys', root / 'sys', flags=MS_BIND | MS_REC)
     mount('/dev', root / 'dev', flags=MS_BIND | MS_REC)
     mount('tmpfs', root / 'run', 'tmpfs')
+    if signing_inputs:
+        private = root / 'run/enzimos-media-signing'
+        private.mkdir(mode=0o700)
+        for name, path in signing_inputs.items():
+            target = private / name
+            with path.open('rb') as source_file, target.open('xb') as output_file:
+                os.fchmod(output_file.fileno(), 0o600)
+                shutil.copyfileobj(source_file, output_file)
     for target, path in ((root / 'work', work), (root / 'opt/enzimos-build', source)):
         target.mkdir(parents=True, exist_ok=True)
         mount(path, target, flags=MS_BIND | MS_REC)
@@ -225,17 +233,28 @@ def host(args):
     free = shutil.disk_usage(work).free
     if free < 60 * 1024**3:
         raise SystemExit(f'at least 60 GB of free space is needed in {work}')
+    signing_inputs = {}
+    if args.secure_key:
+        key = args.secure_key.resolve(strict=True)
+        if not key.is_file() or key.stat().st_mode & 0o077:
+            raise SystemExit('the media signing key must be a private regular file (0600)')
+        certificate = args.secure_certificate.resolve(strict=True)
+        if not certificate.is_file() or certificate.stat().st_mode & 0o022:
+            raise SystemExit('the media signing certificate must be a regular file without group or other writes')
+        signing_inputs.update({'owner.key': key, 'owner.crt': certificate})
+    if args.secure_shim:
+        sys.path.insert(0, str(HERE))
+        from signed_install_media import SHIM_INPUTS, checked_shim
+        shim = checked_shim(args.secure_shim)
+        signing_inputs.update({name: shim / name for name in SHIM_INPUTS})
     root = prepare_root(work, args.arch_mirror)
     options = json.dumps({'label': args.label, 'arch_mirror': args.arch_mirror, 'enzimos_url': args.enzimos_url,
-                          'fast': args.fast, 'no_flatpak': args.no_flatpak, 'secure_key': bool(args.secure_key)})
-    for key in ('secure_key', 'secure_certificate'):
-        if getattr(args, key):
-            shutil.copyfile(getattr(args, key), work / f'{key}.input')
-            os.chmod(work / f'{key}.input', 0o600)
+                          'fast': args.fast, 'no_flatpak': args.no_flatpak, 'secure_key': bool(args.secure_key),
+                          'secure_shim': bool(args.secure_shim)})
     child = os.fork()
     if child == 0:
         try:
-            enter_root(root, work, HERE)
+            enter_root(root, work, HERE, signing_inputs)
             os.execve('/usr/bin/bash', ['bash', '-c', BOOTSTRAP_SCRIPT, 'bootstrap', options],
                       {'PATH': '/usr/bin', 'LANG': 'C.UTF-8', 'HOME': '/root'})
         except BaseException as error:
@@ -493,8 +512,9 @@ def inside(options):
     for name in ('flathub.flatpakrepo',):
         fetch(FLATHUB_DESCRIPTOR, work / name)
     run('chown', '-R', f'{BUILDER}:{BUILDER}', work / 'cohort', work / 'enzimos', work / 'flathub.flatpakrepo',
-        work / 'tmp', *[work / f'{k}.input' for k in ('secure_key', 'secure_certificate')
-                        if (work / f'{k}.input').exists()])
+        work / 'tmp')
+    if options['secure_key']:
+        run('chown', '-R', f'{BUILDER}:{BUILDER}', '/run/enzimos-media-signing')
     (work / 'tmp').chmod(0o1777)
     for stale in ('build', 'result.json'):
         path = work / stale
@@ -556,7 +576,10 @@ def assemble(options):
         flatpak = {'flatpak': build / 'flatpak/flathub', 'enzimos_flatpak': build / 'flatpak/enzimos'}
     secure = {}
     if options.get('secure_key'):
-        secure = {'secure_key': work / 'secure_key.input', 'secure_certificate': work / 'secure_certificate.input'}
+        signing = Path('/run/enzimos-media-signing')
+        secure = {'secure_key': signing / 'owner.key', 'secure_certificate': signing / 'owner.crt'}
+        if options['secure_shim']:
+            secure['secure_shim'] = signing
     cohort = work / 'cohort'
     label = options['label'] or datetime.now(timezone.utc).strftime('%Y%m%d')
     log('assembling the ISO (verifies every package signature first)')
@@ -569,7 +592,7 @@ def assemble(options):
     iso = Path(report['iso'])
     (build / 'result.json').write_text(json.dumps({
         'iso': str(iso.relative_to(work)), 'iso_sha256': report['iso_sha256'], 'iso_bytes': report['iso_bytes'],
-        'label': label, 'arch_packages': report['manifest']['package_count'], 'kernel': report['manifest']['kernel'],
+        'label': label, 'secure_media': report['manifest']['secure_media'], 'arch_packages': report['manifest']['package_count'], 'kernel': report['manifest']['kernel'],
         'enzimos_packages': {name: record['version'] for name, record in sorted(components.items())},
         'flatpaks': report['manifest'].get('enzimos_flatpaks', []), 'built_at': datetime.now(timezone.utc).isoformat(),
     }, indent=2) + '\n')
@@ -586,6 +609,7 @@ def main():
     parser.add_argument('--no-flatpak', action='store_true', help='leave out the offline Flatpak apps')
     parser.add_argument('--secure-key', type=Path, help='owner Secure Boot signing key (PEM)')
     parser.add_argument('--secure-certificate', type=Path, help='owner Secure Boot certificate (PEM)')
+    parser.add_argument('--secure-shim', type=Path, help='reviewed Debian shim and MokManager directory')
     parser.add_argument('--inside', help=argparse.SUPPRESS)
     parser.add_argument('--assemble', help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -599,6 +623,8 @@ def main():
                 parser.error('--output is required')
             if bool(args.secure_key) != bool(args.secure_certificate):
                 parser.error('--secure-key and --secure-certificate go together')
+            if args.secure_shim and not args.secure_key:
+                parser.error('--secure-shim requires --secure-key and --secure-certificate')
             args.work = args.work or args.output / 'work'
             host(args)
     except (RuntimeError, OSError, ValueError, subprocess.CalledProcessError) as error:
