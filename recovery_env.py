@@ -131,7 +131,7 @@ Exec = /usr/lib/enzimos/recovery-env-publish
 """
 
 
-def package(output, artifacts):
+def package(output, artifacts, release=1):
     """enzimos-recovery-env: the environment under /usr/lib/enzimos/recovery-env
     and the service that puts it on the ESP with its boot entry (the installer
     requires an empty ESP until it installs the boot loader). The boot menu's
@@ -148,7 +148,7 @@ def package(output, artifacts):
     installs = ''.join(f'  install -Dm644 "$startdir/{n}" {lib}/{n}"\n' for n in ('vmlinuz', 'initrd.img', 'base.sfs', 'usr.sfs', 'enzimos-recovery-env.conf'))
     (work/'PKGBUILD').write_text(f"""pkgname=enzimos-recovery-env
 pkgver=0.1.0
-pkgrel=1
+pkgrel={release}
 pkgdesc='enzimOS on-disk recovery environment (RAM root from the ESP)'
 arch=('x86_64')
 license=('custom')
@@ -175,7 +175,9 @@ package() {{
     return built
 
 
-def build(package_folders, desktop, output, fast=False, recovery_build=None):
+def build(package_folders, desktop, output, fast=False, recovery_build=None, release=1):
+    if type(release) is not int or release < 1:
+        raise Invalid('positive recovery environment release required')
     if shutil.disk_usage(Path(output).absolute().parent).free < FREE_FLOOR + 6 * 1024**3:
         raise Invalid('insufficient scratch headroom')
     output = new_output(output)
@@ -279,7 +281,7 @@ done < /work/packages.txt
     run_command(sandbox + ['/usr/bin/fakeroot', '-i', '/work/fakeroot.state', '-s', '/work/fakeroot.state', '--', '/usr/bin/bash', '-c', squash], output, 'env-squashfs', 3600)
     files = {name: {'bytes': (artifacts/name).stat().st_size, 'sha256': sha(artifacts/name)}
              for name in ('vmlinuz', 'initrd.img', 'base.sfs', 'usr.sfs')}
-    result = {'schema': 1, 'status': 'PASS-recovery-env-built', 'package': str(package(output, artifacts)), 'kernel': kver, 'packages': names,
+    result = {'schema': 1, 'status': 'PASS-recovery-env-built', 'package': str(package(output, artifacts, release)), 'release': release, 'kernel': kver, 'packages': names,
               'files': files, 'bytes': sum(f['bytes'] for f in files.values()), 'release_authorized': False}
     (output/'result.json').write_text(json.dumps(result, indent=2) + '\n')
     shutil.rmtree(root, ignore_errors=True)
@@ -293,6 +295,7 @@ if __name__ == '__main__':
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--fast', action='store_true', help='quick compression for iteration')
     p.add_argument('--recovery-build', type=Path, help='folder with newer enzimos-recovery and enzimos-recovery-backup binaries')
+    p.add_argument('--release', type=int, default=1, help='Pacman package release number')
     a = p.parse_args()
-    r = build(a.packages, a.desktop, a.output, a.fast, a.recovery_build)
+    r = build(a.packages, a.desktop, a.output, a.fast, a.recovery_build, a.release)
     print(json.dumps({k: r[k] for k in ('status', 'kernel', 'bytes')} | {'packages': len(r['packages'])}))

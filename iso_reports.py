@@ -19,7 +19,8 @@ METADATA = {'.PKGINFO', '.BUILDINFO', '.MTREE'}
 AI_PACKAGES = ('enzimos-inference-service', 'enzimos-ai-gateway', 'enzimos-dictation',
                'enzimos-llama-cpu', 'enzimos-llama-vulkan', 'enzimos-whisper-cpu',
                'enzimos-sherpa-onnx-cpu', 'enzimos-ai-models', 'enzimos-streaming-speech')
-UPDATE_CONFIG = 'usr/share/enzimos/updates/updates.json'
+UPDATE_MATERIAL = 'usr/share/enzimos/updates/'
+ROLLING_MARKER = UPDATE_MATERIAL + 'rolling-supported'
 DEVELOPER_MANIFEST = 'usr/share/enzimos/developer/extension/manifest.json'
 # Components the assembler takes through named options (not native_apps_payload).
 SINGLE = {
@@ -67,7 +68,7 @@ def read_archive(path):
                 continue
             else:
                 files[name] = {'sha256': hashlib.sha256(data).hexdigest(), 'mode': member.mode & 0o7777}
-                if name.startswith('usr/share/enzimos/rust-candidates/') or name in (DEVELOPER_MANIFEST, UPDATE_CONFIG):
+                if name.startswith('usr/share/enzimos/rust-candidates/') or name in (DEVELOPER_MANIFEST, ROLLING_MARKER):
                     wanted[name] = data
     if info is None:
         raise Invalid(f'{Path(path).name}: not a pacman package')
@@ -79,30 +80,23 @@ def read_archive(path):
     return fields, files, wanted
 
 
-def require_update_enrollment(package):
+def require_rolling_update_client(package):
     _, files, wanted = read_archive(package)
     units = 'usr/lib/systemd/system/'
-    material = 'usr/share/enzimos/updates/'
     required = {
-        material + 'root.json': 0o644,
-        UPDATE_CONFIG: 0o644,
-        material + 'release-signer.fingerprint': 0o644,
-        'usr/lib/enzimos/enzimos-updates-enroll': 0o755,
-        units + 'enzimos-updates-enroll.service': 0o644,
+        ROLLING_MARKER: 0o644,
+        'usr/bin/enzimos-updates': 0o755,
+        units + 'enzimos-update-refresh.service': 0o644,
         units + 'enzimos-update-refresh.timer': 0o644,
     }
-    links = {
-        units + 'multi-user.target.wants/enzimos-updates-enroll.service': '../enzimos-updates-enroll.service',
-        units + 'timers.target.wants/enzimos-update-refresh.timer': '../enzimos-update-refresh.timer',
-    }
-    if (any(files.get(path, {}).get('mode') != mode for path, mode in required.items())
-            or any(files.get(path) != {'link': target} for path, target in links.items())):
-        raise Invalid('published update client needs enrollment material and an enabled refresh timer')
-    config = json.loads(wanted[UPDATE_CONFIG])
-    if (config.get('lab_http') is not False or any(
-        not config.get(field, '').startswith('https://') for field in ('metadata_url', 'targets_url')
-    )):
-        raise Invalid('public installation media require HTTPS update enrollment')
+    timer = units + 'timers.target.wants/enzimos-update-refresh.timer'
+    if (wanted.get(ROLLING_MARKER) != b'1\n'
+            or any(files.get(path, {}).get('mode') != mode for path, mode in required.items())
+            or files.get(timer) != {'link': '../enzimos-update-refresh.timer'}):
+        raise Invalid('published update client needs rolling support and an enabled refresh timer')
+    if any('enzimos-updates-enroll' in path or
+           (path.startswith(UPDATE_MATERIAL) and path != ROLLING_MARKER) for path in files):
+        raise Invalid('rolling installation media cannot carry TUF enrollment material')
 
 
 def identity(fields):

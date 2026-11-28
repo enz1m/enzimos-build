@@ -542,7 +542,7 @@ def assemble(options):
     recovery = packages.pop('enzimos-recovery-env')
     surface_touch = packages.pop(SURFACE_TOUCH, None)
     log('writing component reports from the published packages')
-    iso_reports.require_update_enrollment(packages['enzimos-update-client'])
+    iso_reports.require_rolling_update_client(packages['enzimos-update-client'])
     reports = iso_reports.write(build / 'reports', packages)
     recovery_report = build / 'reports/recovery-env.json'
     recovery_report.write_text(json.dumps({'schema': 1, 'status': 'PASS-recovery-env-built',

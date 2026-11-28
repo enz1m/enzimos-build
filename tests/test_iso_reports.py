@@ -20,12 +20,35 @@ def package(path, name, version, members, relations=''):
     with tarfile.open(path, 'w:zst') as archive:
         for member, (data, mode) in {'.PKGINFO': (info.encode(), 0o644), **members}.items():
             item = tarfile.TarInfo(member)
+            if isinstance(data, str):
+                item.type, item.linkname = tarfile.SYMTYPE, data
+                archive.addfile(item)
+                continue
             item.size, item.mode = len(data), mode
             archive.addfile(item, io.BytesIO(data))
     return path
 
 
 class IsoReports(unittest.TestCase):
+    def test_rolling_media_admits_the_refresh_timer_without_tuf_enrollment(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / 'updater.pkg.tar.zst'
+            units = 'usr/lib/systemd/system/'
+            members = {
+                iso_reports.ROLLING_MARKER: (b'1\n', 0o644),
+                'usr/bin/enzimos-updates': (b'#!/bin/sh\n', 0o755),
+                units + 'enzimos-update-refresh.service': (b'[Service]\n', 0o644),
+                units + 'enzimos-update-refresh.timer': (b'[Timer]\n', 0o644),
+                units + 'timers.target.wants/enzimos-update-refresh.timer': (
+                    '../enzimos-update-refresh.timer', 0o777),
+            }
+            package(archive, 'enzimos-update-client', '0.1.0-167', members)
+            iso_reports.require_rolling_update_client(archive)
+            members[iso_reports.UPDATE_MATERIAL + 'root.json'] = (b'{}', 0o644)
+            package(archive, 'enzimos-update-client', '0.1.0-167', members)
+            with self.assertRaisesRegex(Invalid, 'TUF enrollment'):
+                iso_reports.require_rolling_update_client(archive)
+
     def test_native_report_admits_published_package(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
