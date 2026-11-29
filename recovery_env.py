@@ -19,6 +19,8 @@ from contract import Invalid
 from signed_bootstrap import FREE_FLOOR, new_output
 
 RECOVERY_UI = Path(__file__).resolve().parents[1]/'enzimos-recovery-ui'
+# Boot-security scripts kept with this builder; they replace the recovery UI's copies.
+LOCAL_ENV = Path(__file__).resolve().parent/'recovery-env'
 # What the environment needs; their dependencies come along.
 ROOTS = [
     'base', 'linux', 'mkinitcpio', 'plymouth', 'greetd', 'sudo', 'pam', 'shadow',
@@ -52,6 +54,12 @@ ENV_FILES = {
     'greetd.toml': ('etc/greetd/config.toml', 0o644),
 }
 PKGINFO = re.compile(r'^(pkgname|pkgver|depend|provides) = (.+)$', re.M)
+
+
+def env_source(name):
+    """The builder's copy of an environment file, else the recovery UI's."""
+    local = LOCAL_ENV/name
+    return local if local.is_file() else RECOVERY_UI/'env'/name
 
 
 def bare(relation):
@@ -143,7 +151,7 @@ def package(output, artifacts, release=1):
     (work/'enzimos-recovery-env.conf').write_text(ENTRY)
     (work/'enzimos-recovery-env-publish.service').write_text(PUBLISH_UNIT)
     (work/'enzimos-recovery-env.hook').write_text(PUBLISH_HOOK)
-    shutil.copyfile(RECOVERY_UI/'env/recovery-env-publish', work/'recovery-env-publish')
+    shutil.copyfile(env_source('recovery-env-publish'), work/'recovery-env-publish')
     lib = '"$pkgdir/usr/lib/enzimos/recovery-env'
     installs = ''.join(f'  install -Dm644 "$startdir/{n}" {lib}/{n}"\n' for n in ('vmlinuz', 'initrd.img', 'base.sfs', 'usr.sfs', 'enzimos-recovery-env.conf'))
     (work/'PKGBUILD').write_text(f"""pkgname=enzimos-recovery-env
@@ -153,6 +161,8 @@ pkgdesc='enzimOS on-disk recovery environment (RAM root from the ESP)'
 arch=('x86_64')
 license=('custom')
 options=('!strip' '!debug' '!lto')
+# The publisher asks this policy for owner-signed entries on Secure Boot installs.
+depends=('enzimos-rust-packages>=0.2.1-19')
 package() {{
 {installs}  install -Dm755 "$startdir/recovery-env-publish" "$pkgdir/usr/lib/enzimos/recovery-env-publish"
   install -Dm644 "$startdir/enzimos-recovery-env-publish.service" "$pkgdir/usr/lib/systemd/system/enzimos-recovery-env-publish.service"
@@ -221,7 +231,7 @@ done < /work/packages.txt
     for name, (rel, mode) in ENV_FILES.items():
         dest = root/rel
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(RECOVERY_UI/'env'/name, dest)
+        shutil.copyfile(env_source(name), dest)
         dest.chmod(mode)
     shutil.copyfile(RECOVERY_UI/'data/hyprland.lua', root/'usr/share/enzimos-recovery/hyprland.lua')
     if recovery_build:

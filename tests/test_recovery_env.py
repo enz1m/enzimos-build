@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import recovery_env  # noqa: E402
+
+
+class RecoveryEnvironmentSources(unittest.TestCase):
+    def test_builder_scripts_replace_recovery_ui_copies(self):
+        for name in ('recovery-env-publish', 'recovery-env-root.sh'):
+            self.assertEqual(recovery_env.env_source(name), recovery_env.LOCAL_ENV/name)
+        self.assertEqual(recovery_env.env_source('greetd.toml'), recovery_env.RECOVERY_UI/'env/greetd.toml')
+
+    def test_owner_signed_installs_hand_publication_to_the_policy(self):
+        script = (recovery_env.LOCAL_ENV/'recovery-env-publish').read_text()
+        self.assertLess(script.index('exec /usr/lib/enzimos-native/enzimos-policy secure-boot recovery-entries'),
+                        script.index('enzimos-recovery-env.conf.new'))
+
+    def test_initramfs_hashes_the_devices_it_mounts(self):
+        script = (recovery_env.LOCAL_ENV/'recovery-env-root.sh').read_text()
+        for marker in ('enzimos\\.recovery_env\\.base_sha256', 'enzimos\\.recovery_env\\.usr_sha256',
+                       'sha256sum "$device"', 'mount -t squashfs -o ro "$device"'):
+            self.assertIn(marker, script)
+        self.assertNotIn('ro,loop', script)
+
+
+if __name__ == '__main__':
+    unittest.main()

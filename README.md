@@ -215,6 +215,10 @@ firmware. By default the five runtime source
 checkouts go beside this repository. Use `--runtime-repos` to point at another
 parent directory and `--installer-build` for the paired runtime package summary.
 Use `--recovery-env-build` to include a separately built recovery environment.
+`recovery_env.py` takes the ESP publisher and the initramfs root script from
+`recovery-env/`. On an owner-signed install the publisher asks the native policy
+for owner-signed recovery UKIs instead of writing the split-kernel entry, and the
+initramfs refuses images that differ from the digests on the signed command line.
 Prepare the release Flatpak inputs from the signed enzimOS repository:
 
 ```sh
