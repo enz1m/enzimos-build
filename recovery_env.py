@@ -41,7 +41,7 @@ EXCLUDE = re.compile(r'^(nvidia.*|linux-lts.*|linux-firmware-nvidia|flatpak.*|li
 # Recovery screen files the desktop stage carries (tools/stage_boot_recovery.py).
 STAGED = ['usr/bin/enzimos-recovery', 'usr/bin/enzimos-recovery-session',
           'usr/lib/enzimos-recovery-compositor', 'usr/share/enzimos-recovery',
-          'usr/lib/enzimos-recovery/terminalrc', 'usr/lib/sysusers.d/enzimos-recovery.conf',
+          'usr/lib/sysusers.d/enzimos-recovery.conf',
           'usr/lib/tmpfiles.d/enzimos-recovery.conf', 'etc/sudoers.d/enzimos-recovery-tools',
           'etc/sudoers.d/enzimos-recovery-power', 'usr/share/plymouth/themes/enzimos',
           'etc/plymouth/plymouthd.conf', 'usr/share/enzimos/os-release']
@@ -52,6 +52,7 @@ ENV_FILES = {
     'recovery-env-prepare': ('usr/lib/enzimos-recovery-env/recovery-env-prepare', 0o755),
     'enzimos-recovery-env-prepare.service': ('usr/lib/systemd/system/enzimos-recovery-env-prepare.service', 0o644),
     'greetd.toml': ('etc/greetd/config.toml', 0o644),
+    'terminalrc': ('usr/lib/enzimos-recovery/terminalrc', 0o644),
 }
 PKGINFO = re.compile(r'^(pkgname|pkgver|depend|provides) = (.+)$', re.M)
 

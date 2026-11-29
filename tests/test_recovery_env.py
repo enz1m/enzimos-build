@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -12,6 +14,20 @@ class RecoveryEnvironmentSources(unittest.TestCase):
         for name in ('recovery-env-publish', 'recovery-env-root.sh'):
             self.assertEqual(recovery_env.env_source(name), recovery_env.LOCAL_ENV/name)
         self.assertEqual(recovery_env.env_source('greetd.toml'), recovery_env.RECOVERY_UI/'env/greetd.toml')
+
+    def test_terminal_starts_with_ram_environment_guidance(self):
+        path = recovery_env.env_source('terminalrc')
+        destination, mode = recovery_env.ENV_FILES['terminalrc']
+        self.assertNotIn(destination, recovery_env.STAGED)
+        self.assertEqual(mode, 0o644)
+        shell = subprocess.run(
+            ['bash', '--noprofile', '--norc', str(path)],
+            env={**os.environ, 'PATH': '/usr/bin'},
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(shell.stderr, '')
+        self.assertIn('This recovery environment runs from memory.', shell.stdout)
+        self.assertIn('Command-line recovery', shell.stdout)
 
     def test_owner_signed_installs_hand_publication_to_the_policy(self):
         script = (recovery_env.LOCAL_ENV/'recovery-env-publish').read_text()

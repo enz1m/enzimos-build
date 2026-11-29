@@ -1,0 +1,18 @@
+export TERM=linux
+[ ! -r /etc/bash.bashrc ] || . /etc/bash.bashrc
+cd "$HOME"
+
+cat <<'EOF'
+
+  enzimOS Recovery Terminal
+
+  This recovery environment runs from memory.
+  Use lsblk -f to inspect disks and filesystems.
+
+  Type exit to return to System Recovery to back up or restore files.
+  If you switched away, press Ctrl+Alt+F8 to return to this terminal.
+
+  To use enzimos-recovery-cli, restart and select Command-line recovery
+  from the boot menu. That mode requires a bootable installed system.
+
+EOF
