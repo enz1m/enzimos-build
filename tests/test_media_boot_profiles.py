@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: MIT
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from build_install_iso import media_boot_entries
+from signed_install_media import build_uki, pack_efi_image
+
+MENU = """timeout: 5
+
+/Install enzimOS
+    path: boot():/boot/vmlinuz-linux
+    module_path: boot():/boot/enzimos-live.img
+    cmdline: quiet
+
+/Install enzimOS (text mode)
+    path: boot():/boot/vmlinuz-linux
+    module_path: boot():/boot/enzimos-live.img
+    cmdline: quiet enzimos.text
+
+/Rescue an existing enzimOS installation
+    path: boot():/boot/vmlinuz-linux
+    module_path: boot():/boot/enzimos-rescue.img
+    cmdline: enzimos.installer-rescue=1 rdinit=/usr/lib/enzimos-native/enzimos-media-rescue-init
+"""
+
+
+class MediaBootProfilesTest(unittest.TestCase):
+    def test_limine_and_uki_use_the_same_boot_modes(self):
+        menu, profiles = media_boot_entries(MENU)
+        self.assertEqual(menu.count('module_path: boot():/boot/enzimos-live.img'), 3)
+        self.assertEqual([name for name, _, _ in profiles], ['install', 'text', 'rescue'])
+        for _, _, options in profiles:
+            self.assertIn(f'cmdline: {options}\n', menu)
+        self.assertIn('enzimos.text', profiles[1][2])
+        self.assertIn('rdinit=', profiles[2][2])
+
+    def test_signs_one_image_with_shared_kernel_and_initrd(self):
+        _, profiles = media_boot_entries(MENU)
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            (out / 'media-ukify-version.stdout').write_text('ukify 262 (262.2-1-arch)\n')
+            signed_command = Mock()
+            with patch('signed_install_media.run_command') as run:
+                build_uki(out, out, out, profiles, signed_command)
+            fragments = [call.args[0] for call in run.call_args_list[1:]]
+        self.assertEqual(len(fragments), 2)
+        for fragment in fragments:
+            for option in ('--linux', '--initrd', '--secureboot-private-key'):
+                self.assertNotIn(option, fragment)
+        self.assertEqual(signed_command.call_count, 2)
+        build, verify = [call.args[0] for call in signed_command.call_args_list]
+        self.assertEqual(build.count('--linux'), 1)
+        self.assertEqual(build.count('--initrd'), 1)
+        self.assertEqual(build.count('--join-profile'), 2)
+        self.assertEqual(build.count('--secureboot-private-key'), 1)
+        self.assertEqual(build[build.index('--output') + 1], verify[-1])
+        self.assertTrue(verify[-1].endswith('/EFI/Linux/enzimos.efi'))
+
+    @unittest.skipUnless(shutil.which('mformat') and shutil.which('mcopy'), 'mtools required')
+    def test_fat_image_contains_the_boot_tree_and_is_sized_to_payload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            tree = work / 'tree'
+            uki = tree / 'EFI/Linux/enzimos.efi'
+            uki.parent.mkdir(parents=True)
+            uki.write_bytes(b'signed UKI fixture')
+            image = work / 'boot.img'
+            pack_efi_image(tree, image)
+            self.assertEqual(image.stat().st_size, 64 * 1024**2)
+            self.assertEqual(
+                subprocess.check_output(['mcopy', '-i', str(image), '::/EFI/Linux/enzimos.efi', '-']),
+                uki.read_bytes(),
+            )

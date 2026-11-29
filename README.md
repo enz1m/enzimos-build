@@ -113,6 +113,13 @@ displayed SHA-1 fingerprint with the release's separately published enrollment
 fingerprint. Confirm with **Continue → Yes → Reboot**. Use the release's SHA-256
 fingerprint to verify the DER file independently.
 
+The Secure Boot menu uses systemd-boot and ukify from systemd 257 or later.
+The EFI boot partition carries one signed UKI with **Install**, **Text install**
+and **Rescue** profiles. Each profile supplies its own kernel command line.
+Limine boots the same kernel and initramfs on BIOS. The Rescue profile starts
+the independent RAM-root recovery program as PID 1, without loading the live
+desktop.
+
 For an encrypted erase installation, enable **Secure Boot** in the installer and
 confirm that you saved the displayed disk recovery key. The installer creates
 a separate per-machine key and adds a boot entry that runs shim. At the first

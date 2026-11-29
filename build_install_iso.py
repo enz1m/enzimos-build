@@ -156,13 +156,7 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
         run_command(builder_argv(root, artifacts, ['/usr/bin/glib-compile-schemas','--strict','--targetdir=/tmp/artifacts','/usr/share/glib-2.0/schemas']), out, 'live-gsettings-schemas', 60)
         shutil.copyfile(artifacts/'gschemas.compiled',schemas/'gschemas.compiled')
     run_command(builder_argv(root, artifacts, ['/usr/bin/depmod', '-a', kver]), out, 'live-depmod', 300)
-    run_command(builder_argv(root, artifacts, ['/usr/bin/mkinitcpio', '-k', kver, '-c', '/etc/mkinitcpio-live.conf', '-g', '/tmp/artifacts/enzimos-live.img']), out, 'live-initrd', 600)
     shutil.copyfile(modules[0]/'vmlinuz', artifacts/'vmlinuz-linux')
-    rescue_config=root/'etc/mkinitcpio-installer-rescue.conf'
-    rescue_config.write_text((root/'usr/lib/enzimos-native/recovery-rust-mkinitcpio.conf').read_text().replace(' autodetect',''))
-    run_command(builder_argv(root, artifacts, ['/usr/bin/mkinitcpio', '-k', kver, '-c', '/etc/mkinitcpio-installer-rescue.conf', '-g', '/tmp/artifacts/enzimos-rescue.img']), out, 'rescue-initrd', 900)
-    from rescue_runtime import check as check_rescue_runtime
-    check_rescue_runtime(artifacts/'enzimos-rescue.img',out/'rescue-runtime-check',constrain=False)
     # The installer's gpg-agent runs as root and keeps its socket under /run/user/0 when
     # that exists; logind deletes it when root's last session ends (a console or SSH
     # login during the install), and the agent then exits. Lingering keeps it for the boot.
@@ -179,7 +173,70 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
     squash = f"cd /work && find root -xdev -uid {os.getuid()} -exec chown -h 0:0 {{}} +; mksquashfs root live.sfs -noappend -comp zstd -Xcompression-level {level} -b 1M -processors {processors} -mem 256M -no-progress -quiet"
     run_command(fake(squash, True), out, 'live-squashfs', 3600)
     return {'kernel': kver, 'packages': len(names), 'excluded': sorted(excluded), 'squashfs': work/'live.sfs',
-            'vmlinuz': artifacts/'vmlinuz-linux', 'initrd': artifacts/'enzimos-live.img', 'rescue_initrd':artifacts/'enzimos-rescue.img'}
+            'vmlinuz': artifacts/'vmlinuz-linux'}
+
+
+def build_media_initrd(root, artifacts, media, out, kernel, signed):
+    config = (root / 'etc/mkinitcpio-live.conf').read_text()
+    rescue_config = (root / 'usr/lib/enzimos-native/recovery-rust-mkinitcpio.conf').read_text()
+    rescue_modules = re.search(r'^MODULES=\(([^)]*)\)$', rescue_config, re.MULTILINE)
+    if rescue_modules is None or not rescue_modules[1]:
+        raise Invalid('missing rescue initramfs modules')
+    config = config.replace('MODULES=(', f'MODULES=({rescue_modules[1]} ', 1)
+    config, count = re.subn(r'^(HOOKS=\([^)]*)\)$', r'\1 enzimos-media-rescue)', config,
+                            flags=re.MULTILINE)
+    if count != 1:
+        raise Invalid('missing live initramfs hooks')
+
+    # The installed recovery hook replaces /init. Media rescue enters its own PID 1 via rdinit.
+    hooks = root / 'usr/lib/initcpio/install'
+    hook = (hooks / 'enzimos-rust-recovery').read_text()
+    installed_init = '    add_binary /usr/lib/enzimos-native/enzimos-recovery-image-init /init\n'
+    if hook.count(installed_init) != 1:
+        raise Invalid('media initramfs hook contract changed')
+    (hooks / 'enzimos-media-rescue').write_text(hook.replace(installed_init, ''))
+
+    if signed:
+        script = root / 'usr/lib/enzimos-live/live-root.sh'
+        text = script.read_text()
+        needle = 'mount -t squashfs '
+        if text.count(needle) != 1:
+            raise Invalid('live root mount contract changed')
+        check = f'''printf '%s  %s\\n' \\
+    '{digest(media / "SHA256SUMS")}' "$base/media/enzimos/SHA256SUMS" \\
+    '{digest(media / "live.sfs")}' "$base/media/enzimos/live.sfs" | sha256sum --check --status || {{
+    echo 'enzimOS: signed installation media digest mismatch' >&2
+    exit 1
+}}
+'''
+        script.write_text(text.replace(needle, check + needle))
+        config = config.replace('BINARIES=(', 'BINARIES=(/usr/bin/sha256sum ', 1)
+
+    (root / 'etc/mkinitcpio-media.conf').write_text(config)
+    initrd = artifacts / 'enzimos-live.img'
+    run_command(builder_argv(root, artifacts, [
+        'mkinitcpio', '-k', kernel, '-c', '/etc/mkinitcpio-media.conf',
+        '-g', '/tmp/artifacts/enzimos-live.img',
+    ]), out, 'media-initrd', 900)
+    from rescue_runtime import check as check_rescue_runtime
+    check_rescue_runtime(initrd, out / 'rescue-runtime-check', constrain=False)
+    return initrd
+
+
+def media_boot_entries(menu):
+    names = (
+        ('Install enzimOS', 'install', 'Install'),
+        ('Install enzimOS (text mode)', 'text', 'Text install'),
+        ('Rescue an existing enzimOS installation', 'rescue', 'Rescue'),
+    )
+    entries = dict(re.findall(r'^/([^\n]+)\n((?:[ \t][^\n]*\n)+)', menu, re.MULTILINE))
+    profiles = []
+    for entry, name, title in names:
+        cmdline = re.search(r'^\s+cmdline: (.+)$', entries.get(entry, ''), re.MULTILINE)
+        if cmdline is None:
+            raise Invalid(f'missing kernel command line for {entry}')
+        profiles.append((name, title, cmdline[1]))
+    return menu.replace('/boot/enzimos-rescue.img', '/boot/enzimos-live.img'), profiles
 
 
 def xorriso(stage, out):
@@ -482,7 +539,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         from rust_runtime_payload import owned_paths as rust_owned_paths, stage as stage_rust_runtime
         runtime_admission = out/'native-target-runtime';runtime_admission.mkdir()
         native_rust = stage_rust_runtime(installer_build, runtime_admission, runtime_repos)
-        stage = out/'iso-root';(stage/'boot/limine').mkdir(parents=True);(stage/'EFI/BOOT').mkdir(parents=True)
+        stage = out/'iso-root';(stage/'boot/limine').mkdir(parents=True)
         media = stage/'enzimos';(media/'packages').mkdir(parents=True)
         installer_runtime = native_rust['installer']
         installer_version = (*map(int, installer_runtime['version'].split('.')), installer_runtime['release'])
@@ -504,12 +561,19 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             media, flatpak, enzimos_flatpak, installer_version=installer_version)
         live = live_root(verified, cohort, desktop, out, version, package, native_installer['package'], runtime_admission/'rust-packages.pkg.tar.zst', installer=installer)
         limine = out/'live/root/usr/share/limine'
-        for name in ('limine-bios-cd.bin', 'limine-uefi-cd.bin', 'limine-bios.sys'):shutil.copyfile(limine/name, stage/'boot/limine'/name)
-        shutil.copyfile(limine/'BOOTX64.EFI', stage/'EFI/BOOT/BOOTX64.EFI')
-        (stage/'boot/limine/limine.conf').write_text(live_menu((installer/'limine.conf').read_text(), dev_access.key() is not None))
+        for name in ('limine-bios-cd.bin', 'limine-bios.sys'):
+            shutil.copyfile(limine/name, stage/'boot/limine'/name)
+        if not secure_key:
+            shutil.copyfile(limine/'limine-uefi-cd.bin', stage/'boot/limine/limine-uefi-cd.bin')
+            (stage/'EFI/BOOT').mkdir(parents=True)
+            shutil.copyfile(limine/'BOOTX64.EFI', stage/'EFI/BOOT/BOOTX64.EFI')
+        menu, profiles = media_boot_entries((installer/'limine.conf').read_text())
+        development = dev_access.key() is not None
+        (stage/'boot/limine/limine.conf').write_text(live_menu(menu, development))
+        if development:
+            name, title, options = profiles[0]
+            profiles[0] = (name, title + ' with development access', options)
         shutil.copyfile(live['vmlinuz'], stage/'boot/vmlinuz-linux')
-        shutil.copyfile(live['initrd'], stage/'boot/enzimos-live.img')
-        shutil.copyfile(live['rescue_initrd'], stage/'boot/enzimos-rescue.img')
         names = []
         for record in sorted(target_packages, key=lambda r: r['name']):
             name = record['url'].rsplit('/', 1)[-1];names.append(name)
@@ -619,9 +683,12 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             manifest['storage_payload'] = measure(media)
         (media/'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
         write_media_checksums(media)
+        initrd = build_media_initrd(
+            out/'live/root', out/'live/artifacts', media, out, live['kernel'], signed=bool(secure_media))
+        os.link(initrd, stage/'boot/enzimos-live.img')
         if secure_media:
             report['signed_boot_artifacts'] = prepare(
-                out/'live/root', stage, out, live['vmlinuz'], live['rescue_initrd'],
+                out/'live/root', stage, out, live['vmlinuz'], initrd, profiles,
                 secure_key, secure_certificate, secure_shim)
         run_command(xorriso(stage, out), out, 'xorriso', 900)
         iso = out/'enzimos.iso'
@@ -632,7 +699,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         if not 0 < iso.stat().st_size <= MAX_ISO:raise Invalid('ISO size bound')
         final = out/f'enzimos-{label}-x86_64.iso';iso.rename(final)
         report.update(status='PASS-install-iso-built', iso=str(final), iso_bytes=final.stat().st_size, iso_sha256=digest(final), manifest=manifest,
-                      live_initrd_sha256=digest(live['initrd']), live_squashfs_sha256=digest(live['squashfs']), host_resource_policy=resources, checked_at=datetime.now(timezone.utc).isoformat())
+                      live_initrd_sha256=digest(initrd), live_squashfs_sha256=digest(live['squashfs']), host_resource_policy=resources, checked_at=datetime.now(timezone.utc).isoformat())
         (out/(final.name+'.sha256')).write_text(f"{report['iso_sha256']}  {final.name}\n")
         return report
     except BaseException as exc:

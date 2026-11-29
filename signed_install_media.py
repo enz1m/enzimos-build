@@ -2,6 +2,7 @@
 """Build owner-signed or shim/MOK UEFI media with authenticated UKIs."""
 
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -15,16 +16,6 @@ SHIM_INPUTS = {
     'shim-signed.copyright': '9a121b9d67f67de8465483f83614f80d20b24b25eb261eda5b142e54f53a2f82',
     'shim-helpers-amd64-signed.copyright': '1b38f6e9adeb00371bdea13c9120528132b75ad2bb98dff3e9f6f685f94efaf8',
 }
-
-LIVE_OPTIONS = (
-    'rd.systemd.gpt_auto=no quiet splash plymouth.ignore-serial-consoles loglevel=2 '
-    'rd.systemd.show_status=false systemd.show_status=false rd.systemd.wants=enzimos-live-root.service '
-    'systemd.firstboot=no console=tty0 console=ttyS0,115200 systemd.log_color=no panic=10 lockdown=integrity'
-)
-RESCUE_OPTIONS = (
-    'enzimos.installer-rescue=1 rdinit=/usr/lib/enzimos-native/enzimos-media-rescue-init '
-    'loglevel=2 console=tty0 console=ttyS0,115200 panic=10 lockdown=integrity'
-)
 
 
 def checked_shim(directory):
@@ -56,35 +47,52 @@ def stage_inputs(stage, certificate, shim_directory):
     return result
 
 
-def build_live_initrd(root, stage, artifacts, out):
-    script = root / 'usr/lib/enzimos-live/live-root.sh'
-    text = script.read_text()
-    needle = 'mount -t squashfs '
-    if text.count(needle) != 1:
-        raise Invalid('live root mount contract changed')
-    media = stage / 'enzimos'
-    check = f'''printf '%s  %s\\n' \\
-    '{digest(media / "SHA256SUMS")}' "$base/media/enzimos/SHA256SUMS" \\
-    '{digest(media / "live.sfs")}' "$base/media/enzimos/live.sfs" | sha256sum --check --status || {{
-    echo 'enzimOS: signed installation media digest mismatch' >&2
-    exit 1
-}}
-'''
-    script.write_text(text.replace(needle, check + needle))
-    config = root / 'etc/mkinitcpio-live-signed.conf'
-    config.write_text((root / 'etc/mkinitcpio-live.conf').read_text()
-                      .replace('BINARIES=(', 'BINARIES=(/usr/bin/sha256sum ', 1))
-    modules = [path for path in (root / 'usr/lib/modules').iterdir()
-               if (path / 'pkgbase').is_file() and (path / 'pkgbase').read_text().strip() == 'linux']
-    if len(modules) != 1:
-        raise Invalid('exact signed media kernel required')
-    run_command(builder_argv(root, artifacts, [
-        'mkinitcpio', '-k', modules[0].name, '-c', '/etc/mkinitcpio-live-signed.conf',
-        '-g', '/tmp/artifacts/live.img',
-    ]), out, 'signed-live-initrd', 600)
+def build_uki(root, artifacts, out, profiles, signed_command):
+    ukify = '/usr/lib/systemd/ukify'
+    run_command(builder_argv(root, artifacts, [ukify, '--version']), out, 'media-ukify-version')
+    version = (out / 'media-ukify-version.stdout').read_text().strip()
+    major = re.match(r'ukify (\d+)\b', version)
+    if not major or int(major[1]) < 257:
+        raise Invalid(f'systemd 257 or later required for media UKI profiles: {version}')
+
+    ukify_build = [ukify, 'build', '--config=/dev/null']
+
+    def profile_options(name, title, options):
+        return ['--profile', f'ID={name}\nTITLE="{title}"\n', '--cmdline', options + ' lockdown=integrity']
+
+    install, *additional = profiles
+    join = []
+    for name, title, options in additional:
+        target = f'/tmp/artifacts/{name}.efi'
+        command = [*ukify_build, *profile_options(name, title, options), '--output', target]
+        run_command(builder_argv(root, artifacts, command), out, f'media-profile-{name}')
+        join.extend(['--join-profile', target])
+
+    target = '/tmp/artifacts/efi-tree/EFI/Linux/enzimos.efi'
+    signed_command([
+        *ukify_build, *profile_options(*install), *join, '--linux', '/tmp/artifacts/kernel',
+        '--initrd', '/tmp/artifacts/live.img', '--os-release', '@/etc/os-release',
+        '--secureboot-private-key', '/run/owner.key', '--secureboot-certificate', '/run/owner.crt',
+        '--output', target,
+    ], 'sign-media-uki')
+    signed_command(['sbverify', '--cert', '/run/owner.crt', target], 'verify-media-uki')
+    return version
 
 
-def prepare(root, stage, out, kernel, rescue_initrd, key, certificate, shim_directory=None):
+def pack_efi_image(tree, image):
+    payload_bytes = sum(path.stat().st_size for path in tree.rglob('*') if path.is_file())
+    mib = 1024**2
+    # Allow room for both FATs and cluster rounding, with enough clusters for FAT32.
+    size = max(64 * mib, ((payload_bytes + mib - 1) // mib + 8) * mib)
+    with image.open('wb') as stream:
+        stream.truncate(size)
+    subprocess.run(['mformat', '-i', str(image), '-v', 'ENZIMOS_EFI', '-F', '::'],
+                   check=True, timeout=60)
+    subprocess.run(['mcopy', '-s', '-i', str(image), *map(str, sorted(tree.iterdir())), '::/'],
+                   check=True, timeout=180)
+
+
+def prepare(root, stage, out, kernel, initrd, profiles, key, certificate, shim_directory=None):
     key = Path(key).resolve(strict=True)
     certificate = Path(certificate).resolve(strict=True)
     for path in (key, certificate):
@@ -100,9 +108,8 @@ def prepare(root, stage, out, kernel, rescue_initrd, key, certificate, shim_dire
 
     artifacts = out / 'signed-media'
     artifacts.mkdir()
-    build_live_initrd(root, stage, artifacts, out)
-    shutil.copyfile(kernel, artifacts / 'kernel')
-    shutil.copyfile(rescue_initrd, artifacts / 'rescue.img')
+    os.link(kernel, artifacts / 'kernel')
+    os.link(initrd, artifacts / 'live.img')
 
     def signed_command(args, label):
         argv = builder_argv(root, artifacts, args)
@@ -113,29 +120,13 @@ def prepare(root, stage, out, kernel, rescue_initrd, key, certificate, shim_dire
 
     tree = artifacts / 'efi-tree'
     boot = tree / 'EFI/BOOT'
-    uki = tree / 'EFI/enzimos'
-    entries = tree / 'loader/entries'
-    for directory in (boot, uki, entries):
+    uki = tree / 'EFI/Linux'
+    loader_config = tree / 'loader'
+    for directory in (boot, uki, loader_config):
         directory.mkdir(parents=True)
-    (entries.parent / 'loader.conf').write_text(
-        'default install.conf\ntimeout 5\neditor no\nauto-entries no\nauto-firmware no\n')
-    images = {}
-    for name, title, initrd, options in (
-        ('install', 'Install enzimOS', 'live.img', LIVE_OPTIONS),
-        ('text', 'Install enzimOS (text)', 'live.img', LIVE_OPTIONS + ' enzimos.text'),
-        ('rescue', 'Rescue an existing enzimOS installation', 'rescue.img', RESCUE_OPTIONS),
-    ):
-        (artifacts / f'{name}.cmdline').write_text(options + '\n')
-        target = f'/tmp/artifacts/efi-tree/EFI/enzimos/{name}.efi'
-        signed_command([
-            '/usr/lib/systemd/ukify', 'build', '--linux', '/tmp/artifacts/kernel',
-            '--initrd', '/tmp/artifacts/' + initrd, '--cmdline', f'@/tmp/artifacts/{name}.cmdline',
-            '--os-release', '@/etc/os-release', '--secureboot-private-key', '/run/owner.key',
-            '--secureboot-certificate', '/run/owner.crt', '--output', target,
-        ], f'signed-media-{name}')
-        signed_command(['sbverify', '--cert', '/run/owner.crt', target], f'verify-signed-media-{name}')
-        images[name] = digest(uki / f'{name}.efi')
-        (entries / f'{name}.conf').write_text(f'title {title}\nuki /EFI/enzimos/{name}.efi\n')
+    (loader_config / 'loader.conf').write_text(
+        'default enzimos.efi\ntimeout 5\neditor no\nauto-entries no\nauto-firmware no\n')
+    version = build_uki(root, artifacts, out, profiles, signed_command)
 
     # Debian shim's compiled second-stage filename is grubx64.efi.
     loader = 'grubx64.efi' if shim_directory else 'BOOTX64.EFI'
@@ -152,16 +143,11 @@ def prepare(root, stage, out, kernel, rescue_initrd, key, certificate, shim_dire
                         '-out', str(tree / 'enzimOS.cer')], check=True, timeout=60)
 
     image = stage / 'boot/limine/limine-uefi-cd.bin'
-    with image.open('wb') as stream:
-        stream.truncate(512 * 1024**2)
-    subprocess.run(['mformat', '-i', str(image), '-v', 'ENZIMOS_EFI', '-F', '::'],
-                   check=True, timeout=60)
-    subprocess.run(['mcopy', '-s', '-i', str(image), *map(str, sorted(tree.iterdir())), '::/'],
-                   check=True, timeout=180)
-    for member in tree.iterdir():
-        destination = stage / member.name
-        if member.is_dir():
-            shutil.copytree(member, destination, dirs_exist_ok=True)
-        else:
-            shutil.copyfile(member, destination)
-    return {'loader_sha256': digest(boot / loader), 'images': images}
+    pack_efi_image(tree, image)
+    return {
+        'loader_sha256': digest(boot / loader),
+        'uki_sha256': digest(uki / 'enzimos.efi'),
+        'profiles': [name for name, _, _ in profiles],
+        'efi_image_bytes': image.stat().st_size,
+        'ukify_version': version,
+    }
