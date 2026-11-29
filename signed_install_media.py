@@ -144,6 +144,11 @@ def prepare(root, stage, out, kernel, initrd, profiles, key, certificate, shim_d
 
     image = stage / 'boot/limine/limine-uefi-cd.bin'
     pack_efi_image(tree, image)
+    for path in sorted(tree.rglob('*')):
+        if path.is_file():
+            destination = stage / path.relative_to(tree)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            os.link(path, destination)
     return {
         'loader_sha256': digest(boot / loader),
         'uki_sha256': digest(uki / 'enzimos.efi'),

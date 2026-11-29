@@ -239,16 +239,32 @@ def media_boot_entries(menu):
     return menu.replace('/boot/enzimos-rescue.img', '/boot/enzimos-live.img'), profiles
 
 
-def xorriso(stage, out):
+def media_package_filename(package, filename):
+    # ALPM accepts filenames without the epoch, which would require a colon on FAT.
+    prefix = f'{package}-'
+    if not filename.startswith(prefix):
+        return filename
+    version = filename[len(prefix):]
+    epoch, separator, rest = version.partition(':')
+    if separator and epoch.isascii() and epoch.isdecimal():
+        return prefix + rest
+    return filename
+
+
+def xorriso(stage, out, *, expose_efi_tree=False):
+    hidden = []
+    if expose_efi_tree:
+        image = '/source/boot/limine/limine-uefi-cd.bin'
+        hidden = ['-hide', image, '-hide-joliet', image, '--boot-catalog-hide']
     return ['/usr/bin/bwrap', '--unshare-all', '--die-with-parent', '--new-session', '--clearenv',
             '--ro-bind', '/usr', '/usr', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib', '/lib64',
             '--proc', '/proc', '--dev', '/dev', '--dir', '/etc', '--tmpfs', '/tmp',
             '--ro-bind', str(stage), '/source', '--bind', str(out), '/output', '--setenv', 'PATH', '/usr/bin', '--',
             '/usr/bin/prlimit', '--cpu=600:600', f'--fsize={MAX_ISO}:{MAX_ISO}', '--',
-            '/usr/bin/xorriso', '-as', 'mkisofs', '-quiet', '-R', '-J', '-V', VOLUME,
+            '/usr/bin/xorriso', '-as', 'mkisofs', '-quiet', '-R', '-J', '-joliet-long', '-V', VOLUME,
             '-b', 'boot/limine/limine-bios-cd.bin', '-no-emul-boot', '-boot-load-size', '4', '-boot-info-table',
             '--efi-boot', 'boot/limine/limine-uefi-cd.bin', '-efi-boot-part', '--efi-boot-image', '--protective-msdos-label',
-            '-o', '/output/enzimos.iso', '/source']
+            *hidden, '-o', '/output/enzimos.iso', '/source']
 
 
 XWAYLAND_BINARY = 'usr/lib/enzui/compositor/hyprland-current-build/Xwayland'
@@ -574,14 +590,17 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             name, title, options = profiles[0]
             profiles[0] = (name, title + ' with development access', options)
         shutil.copyfile(live['vmlinuz'], stage/'boot/vmlinuz-linux')
-        names = []
+        by_name = {}
         for record in sorted(target_packages, key=lambda r: r['name']):
-            name = record['url'].rsplit('/', 1)[-1];names.append(name)
-            for suffix in ('', '.sig'):os.link(cohort/'packages'/(name+suffix), media/'packages'/(name+suffix))
+            filename = record['url'].rsplit('/', 1)[-1]
+            name = media_package_filename(record['name'], filename)
+            by_name[record['name']] = name
+            for suffix in ('', '.sig'):
+                os.link(cohort/'packages'/(filename+suffix), media/'packages'/(name+suffix))
         # NVIDIA's proprietary userspace + open kernel modules: installed only on NVIDIA hardware.
         nvidia = {'nvidia-open', 'nvidia-open-lts', 'nvidia-utils', 'lib32-nvidia-utils'}
-        by_name = {r['name']: r['url'].rsplit('/', 1)[-1] for r in target_packages}
-        (media/'package-files.txt').write_text(''.join(n+'\n' for n in names if n not in {by_name[x] for x in (nvidia & set(by_name)) | surface_names}))
+        (media/'package-files.txt').write_text(''.join(filename+'\n' for name, filename in by_name.items()
+                                                       if name not in nvidia and name not in surface_names))
         (media/'nvidia-files.txt').write_text(''.join(by_name[x]+'\n' for x in sorted(nvidia & set(by_name))))
         if surface_names:
             (media/'surface-files.txt').write_text(''.join(by_name[x]+'\n' for x in sorted(surface_names)))
@@ -659,7 +678,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             shutil.copyfile(runtime_admission/destination.name, destination)
             if digest(destination) != native_rust[component]['sha256']:raise Invalid('admitted Rust target archive changed during image assembly')
         manifest = {'native_rust':native_rust, 'native_apps':native_apps, 'activity_service':activity, 'ai_runtime':ai_runtime, 'secure_media':secure_media, 'schema': 1, 'label': label, 'development_artifact': True, 'release_authorized': False, 'native_policy': {'release': pbuild['release'], 'sha256': pbuild['sha256']},
-                    'cohort_plan_sha256': digest(cohort/'resolution/resolution.json'), 'package_count': len(names), 'nvidia_conditional': sorted(nvidia & set(by_name)), 'trust_lock_sha256': digest(trust_lock),
+                    'cohort_plan_sha256': digest(cohort/'resolution/resolution.json'), 'package_count': len(by_name), 'nvidia_conditional': sorted(nvidia & set(by_name)), 'trust_lock_sha256': digest(trust_lock),
                     'review_before': lock['review_before'], 'kernel': live['kernel'], 'live': {'packages': live['packages'], 'excluded': live['excluded'], 'graphical_installer': True, 'native_installer': native_installer}, 'installer_sha256': digest(out/'live/root/usr/lib/enzimos-installer/enzimos-install.sh'), 'desktop_preview_files': desktop_files, 'flatpaks': flatpaks, **enzimos_flatpaks, 'update_client': None if updater is None else {'release':updater['release'],'sha256':updater['sha256']}, **({} if recovery_env is None else {'recovery_env': recovery_env}), 'mcp_center': None if broker is None else {'release':broker['release'],'sha256':broker['sha256']}, 'backend': None if backend is None else {'release': backend['release'], 'sha256': backend['sha256']}}
         if desktop_package:
             manifest['desktop_package'] = desktop_package_receipt
@@ -690,7 +709,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             report['signed_boot_artifacts'] = prepare(
                 out/'live/root', stage, out, live['vmlinuz'], initrd, profiles,
                 secure_key, secure_certificate, secure_shim)
-        run_command(xorriso(stage, out), out, 'xorriso', 900)
+        run_command(xorriso(stage, out, expose_efi_tree=bool(secure_media)), out, 'xorriso', 900)
         iso = out/'enzimos.iso'
         # Hybrid USB boot on BIOS: Limine's stage 1 into the ISO's protective MBR.
         args = builder_argv(out/'live/root', out, ['/usr/bin/limine', 'bios-install', '/tmp/artifacts/enzimos.iso'])

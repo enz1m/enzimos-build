@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from build_install_iso import media_boot_entries
+from build_install_iso import media_boot_entries, media_package_filename
 from signed_install_media import build_uki, pack_efi_image
 
 MENU = """timeout: 5
@@ -29,6 +29,16 @@ MENU = """timeout: 5
 
 
 class MediaBootProfilesTest(unittest.TestCase):
+    def test_media_package_filenames_omit_arch_epochs(self):
+        self.assertEqual(
+            media_package_filename('lib32-example', 'lib32-example-2:1.2.3-4-x86_64.pkg.tar.zst'),
+            'lib32-example-1.2.3-4-x86_64.pkg.tar.zst',
+        )
+        self.assertEqual(
+            media_package_filename('example', 'example-1.2.3-4-any.pkg.tar.zst'),
+            'example-1.2.3-4-any.pkg.tar.zst',
+        )
+
     def test_limine_and_uki_use_the_same_boot_modes(self):
         menu, profiles = media_boot_entries(MENU)
         self.assertEqual(menu.count('module_path: boot():/boot/enzimos-live.img'), 3)
