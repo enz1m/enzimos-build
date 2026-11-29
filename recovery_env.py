@@ -44,7 +44,7 @@ STAGED = ['usr/bin/enzimos-recovery', 'usr/bin/enzimos-recovery-session',
           'usr/lib/sysusers.d/enzimos-recovery.conf',
           'usr/lib/tmpfiles.d/enzimos-recovery.conf', 'etc/sudoers.d/enzimos-recovery-tools',
           'etc/sudoers.d/enzimos-recovery-power', 'usr/share/plymouth/themes/enzimos',
-          'etc/plymouth/plymouthd.conf', 'usr/share/enzimos/os-release']
+          'etc/plymouth/plymouthd.conf']
 ENV_FILES = {
     'recovery-env-root.sh': ('usr/lib/enzimos-recovery-env/recovery-env-root.sh', 0o755),
     'enzimos-recovery-env-root.service': ('usr/lib/systemd/system/enzimos-recovery-env-root.service', 0o644),
