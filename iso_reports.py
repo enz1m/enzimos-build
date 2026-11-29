@@ -18,7 +18,7 @@ from rust_runtime_payload import COMPONENTS as RUST_COMPONENTS
 METADATA = {'.PKGINFO', '.BUILDINFO', '.MTREE'}
 AI_PACKAGES = ('enzimos-inference-service', 'enzimos-ai-gateway', 'enzimos-dictation',
                'enzimos-llama-cpu', 'enzimos-llama-vulkan', 'enzimos-whisper-cpu',
-               'enzimos-sherpa-onnx-cpu', 'enzimos-ai-models', 'enzimos-streaming-speech')
+               'enzimos-sherpa-onnx-cpu', 'enzimos-streaming-speech')
 UPDATE_MATERIAL = 'usr/share/enzimos/updates/'
 ROLLING_MARKER = UPDATE_MATERIAL + 'rolling-supported'
 DEVELOPER_MANIFEST = 'usr/share/enzimos/developer/extension/manifest.json'
@@ -180,7 +180,7 @@ def write(output, packages):
         rows = [{'package_name': name, 'package': str(Path(packages[name]).resolve()), 'sha256': sha256(packages[name])}
                 for name in ai]
         options['ai_build'] = save('ai', {'schema': 1, 'status': 'PASS-ai-packages-built', 'packages': rows,
-                                          'models_included': 'enzimos-ai-models' in ai, 'release_authorized': False})
+                                          'models_included': False, 'release_authorized': False})
     for component, option in NATIVE_OPTIONS.items():
         name = COMPONENTS[component][0]
         if name in packages:
