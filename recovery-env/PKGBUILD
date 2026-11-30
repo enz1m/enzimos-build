@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-recovery-env
 pkgver=0.1.0
-pkgrel=12
+pkgrel=13
 pkgdesc='Build and publish the independent enzimOS recovery system'
 arch=('x86_64')
 license=('MIT')
-depends=('enzimos-rust-packages>=0.2.1-26' 'enzimos-rust-recovery-ui>=0.2.0-9'
+depends=('enzimos-rust-packages>=0.2.1-27' 'enzimos-rust-recovery-ui>=0.2.0-10'
          'enzimos-desktop-runtime' 'enzimos-native-policy' 'enzimos-rust-updates' 'enzimos-greetd'
          'squashfs-tools' 'python' 'linux' 'mkinitcpio' 'cifs-utils')
 source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
