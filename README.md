@@ -108,7 +108,7 @@ The shim profile uses firmware trust in the Microsoft third-party UEFI
 CA and requires an attended enrollment of the media certificate with
 MokManager on the first boot from the medium. Acknowledge shim's initial
 verification failure, press a key when prompted, then choose **Enroll key from
-disk → ENZIMOS_EFI → enzimOS.cer**. Choose **View key 0** and compare the
+disk → ENZIMOS_EFI → ENROLL_THIS_KEY.cer**. Choose **View key 0** and compare the
 displayed SHA-1 fingerprint with the release's separately published enrollment
 fingerprint. Confirm with **Continue → Yes → Reboot**. Use the release's SHA-256
 fingerprint to verify the DER file independently.
@@ -124,7 +124,8 @@ For an encrypted erase installation, enable **Secure Boot** in the installer and
 confirm that you saved the displayed disk recovery key. The installer creates
 a separate per-machine key and adds a boot entry that runs shim. At the first
 restart, press a key when shim prompts and choose **Enroll key from disk**.
-From the installed EFI System Partition, choose **EFI → enzimos → owner.cer**.
+Choose the installed EFI System Partition, then select **ENROLL_THIS_KEY.cer**
+in its top folder.
 Check the fingerprint shown by MokManager against the installer result,
 then choose **Continue → Yes → Reboot**. Firmware PK, KEK and db keep their
 existing trust policy. The installer keeps the opt-in control unavailable for alongside layouts until

@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from build_install_iso import media_boot_entries, media_package_filename
-from signed_install_media import build_uki, pack_efi_image
+from signed_install_media import ENROLLMENT_CERTIFICATE, build_uki, pack_efi_image
 
 MENU = """timeout: 5
 
@@ -70,7 +70,8 @@ class MediaBootProfilesTest(unittest.TestCase):
         self.assertEqual(build[build.index('--output') + 1], verify[-1])
         self.assertTrue(verify[-1].endswith('/EFI/Linux/enzimos.efi'))
 
-    @unittest.skipUnless(shutil.which('mformat') and shutil.which('mcopy'), 'mtools required')
+    @unittest.skipUnless(all(shutil.which(tool) for tool in ('mformat', 'mcopy', 'mdir')),
+                         'mtools required')
     def test_fat_image_contains_the_boot_tree_and_is_sized_to_payload(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
@@ -78,9 +79,14 @@ class MediaBootProfilesTest(unittest.TestCase):
             uki = tree / 'EFI/Linux/enzimos.efi'
             uki.parent.mkdir(parents=True)
             uki.write_bytes(b'signed UKI fixture')
+            certificate = tree / ENROLLMENT_CERTIFICATE
+            certificate.write_bytes(b'certificate fixture')
             image = work / 'boot.img'
             pack_efi_image(tree, image)
             self.assertEqual(image.stat().st_size, 64 * 1024**2)
+            listing = subprocess.check_output(['mdir', '-b', '-i', str(image), '::/'],
+                                              text=True).splitlines()
+            self.assertEqual(listing[0], f'::/{ENROLLMENT_CERTIFICATE}')
             self.assertEqual(
                 subprocess.check_output(['mcopy', '-i', str(image), '::/EFI/Linux/enzimos.efi', '-']),
                 uki.read_bytes(),

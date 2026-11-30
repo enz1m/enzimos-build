@@ -10,6 +10,8 @@ import subprocess
 from build_initrd_lab import builder_argv, run_command
 from contract import Invalid, digest
 
+ENROLLMENT_CERTIFICATE = 'ENROLL_THIS_KEY.cer'
+
 SHIM_INPUTS = {
     'shimx64.efi.signed': '637d7916c0b0b9cb505612f39e8c47b47894957f15a1e711b22a2ae5bbec286d',
     'mmx64.efi.signed': '3480a42892865d356a15759cb2271bfeb009d5687c153896d3983c354cd2d949',
@@ -88,7 +90,10 @@ def pack_efi_image(tree, image):
         stream.truncate(size)
     subprocess.run(['mformat', '-i', str(image), '-v', 'ENZIMOS_EFI', '-F', '::'],
                    check=True, timeout=60)
-    subprocess.run(['mcopy', '-s', '-i', str(image), *map(str, sorted(tree.iterdir())), '::/'],
+    # MokManager lists files in directory order, so the certificate is copied first
+    # and appears at the top of the enrollment browser.
+    entries = sorted(tree.iterdir(), key=lambda path: (path.name != ENROLLMENT_CERTIFICATE, path.name))
+    subprocess.run(['mcopy', '-s', '-i', str(image), *map(str, entries), '::/'],
                    check=True, timeout=180)
 
 
@@ -140,7 +145,7 @@ def prepare(root, stage, out, kernel, initrd, profiles, key, certificate, shim_d
         shutil.copyfile(shim_directory / 'shimx64.efi.signed', boot / 'BOOTX64.EFI')
         shutil.copyfile(shim_directory / 'mmx64.efi.signed', boot / 'mmx64.efi')
         subprocess.run(['openssl', 'x509', '-in', str(public), '-outform', 'DER',
-                        '-out', str(tree / 'enzimOS.cer')], check=True, timeout=60)
+                        '-out', str(tree / ENROLLMENT_CERTIFICATE)], check=True, timeout=60)
 
     image = stage / 'boot/limine/limine-uefi-cd.bin'
     pack_efi_image(tree, image)
