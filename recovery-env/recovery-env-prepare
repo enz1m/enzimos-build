@@ -23,12 +23,31 @@ if [[ $(blkid -s TYPE -o value "$root") == crypto_LUKS ]]; then
 	fi
 	device=/dev/mapper/enzimos-crypt
 fi
-mkdir -p "$installed/root" /var/lib/enzimos-control
-mount -o ro,rescue=nologreplay,subvol=enzimos-root "$device" "$installed/root" || { echo "recovery: installed root unreadable"; exit 0; }
-# Personal files appear where the file rescue panels look for them.
-mount -o ro,rescue=nologreplay,subvol=enzimos-home "$device" /home || true
+top=/run/enzimos/recovery-top
+install -d -m 0700 /run/enzimos "$top" /var/lib/enzimos-control
+mkdir -p "$installed/root" /boot
+mount -t vfat -o ro,nodev,nosuid,noexec "$esp" /boot || exit 1
+# Authenticating the factory root after a rolling update could import obsolete administrator credentials.
+entry=$(awk '$1=="default" && NF==2 {print $2}' /boot/loader/loader.conf)
+[[ $entry =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,79}[.]conf$ ]] || exit 1
+options=$(awk '$1=="options" {print}' "/boot/loader/entries/$entry")
+read -r -a words <<< "$options"
+root_subvol=
+for word in "${words[@]}"; do
+    [[ $word == rootflags=* ]] || continue
+    IFS=, read -r -a flags <<< "${word#rootflags=}"
+    for flag in "${flags[@]}"; do
+        [[ $flag == subvol=* ]] || continue
+        [[ -z $root_subvol ]] || exit 1
+        root_subvol=${flag#subvol=}
+    done
+done
+[[ $root_subvol =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,80}$ ]] || exit 1
+mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvolid=5 "$device" "$top" || exit 1
+mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol="$root_subvol" "$device" "$installed/root" || exit 1
 # Btrfs shares log replay options across subvolumes of the same filesystem.
-mount -o ro,rescue=nologreplay,subvol=enzimos-control "$device" /var/lib/enzimos-control || true
+mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol=enzimos-home "$device" /home || true
+mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol=enzimos-control "$device" /var/lib/enzimos-control || exit 1
 # The recovery screen speaks the installation's language.
 if [[ -f $installed/root/etc/locale.conf ]]; then
 	install -m 0644 "$installed/root/etc/locale.conf" /etc/locale.conf

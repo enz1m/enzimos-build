@@ -34,24 +34,30 @@ done
 mount -t vfat -o ro,nodev,nosuid,noexec,umask=0222 "$esp" "$base/esp"
 image="$base/esp/enzimos/recovery-env"
 attach() {
-	local device sum
-	device=$(losetup --find --show --read-only "$image/$1")
-	if [[ -n $2 ]]; then
+	local source=$1 expected=$2 device sum
+	device=$(losetup --find --show --read-only "$source")
+	if [[ -n $expected ]]; then
 		sum=$(sha256sum "$device")
-		if [[ ${sum%% *} != "$2" ]]; then
+		if [[ ${sum%% *} != "$expected" ]]; then
 			losetup -d "$device"
-			echo "enzimOS recovery: $1 differs from the signed boot entry" >&2
+			echo "enzimOS recovery: $source differs from the signed boot entry" >&2
 			return 1
 		fi
 	fi
 	printf '%s\n' "$device"
 }
 mount -t tmpfs -o mode=0755,size=60% enzimos-recovery /sysroot
-device=$(attach base.sfs "$want_base")
+device=$(attach "$image/base.sfs" "$want_base")
 mount -t squashfs -o ro "$device" "$base/base"
 cp -a "$base/base/." /sysroot/
 umount "$base/base"
 losetup -d "$device"
 mkdir -p /sysroot/usr
-device=$(attach usr.sfs "$want_usr")
+# Keep the mounted /usr image independent of the ESP so a confirmed
+# restore can reopen that ESP writable.
+install -d -m0700 /sysroot/.recovery-image
+cp "$image/usr.sfs" /sysroot/.recovery-image/usr.sfs
+device=$(attach /sysroot/.recovery-image/usr.sfs "$want_usr")
+unlink /sysroot/.recovery-image/usr.sfs
+rmdir /sysroot/.recovery-image
 mount -t squashfs -o ro "$device" /sysroot/usr
