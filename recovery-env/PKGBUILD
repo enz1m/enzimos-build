@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-recovery-env
 pkgver=0.1.0
-pkgrel=10
+pkgrel=11
 pkgdesc='Build and publish the independent enzimOS recovery system'
 arch=('x86_64')
 license=('MIT')
-depends=('enzimos-rust-packages>=0.2.1-24' 'enzimos-rust-recovery-ui>=0.2.0-7'
-         'enzimos-desktop-runtime' 'enzimos-native-policy' 'enzimos-greetd'
+depends=('enzimos-rust-packages>=0.2.1-25' 'enzimos-rust-recovery-ui>=0.2.0-8'
+         'enzimos-desktop-runtime' 'enzimos-native-policy' 'enzimos-rust-updates' 'enzimos-greetd'
          'squashfs-tools' 'python' 'linux' 'mkinitcpio' 'cifs-utils')
 source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
         'recovery-env-prepare' 'enzimos-recovery-env-root.service'
@@ -14,7 +14,7 @@ source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
         '90-enzimos-recovery-env.hook' 'enzimos-recovery-env.conf'
         'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc')
 sha256sums=(
-  'a10414b522b862636ccd67043b631dc8152a3037ebef93b8f22aa2a49f215139'
+  '92d1b82845cfbce8beb4b047e6ce32e7debb73fce6e75b6f1fa97dbf957a0f65'
   'f21bb0eb88e8c4ed0b0a123fc28f0dc10dd589daa5cbaeff2e43fdea2f609007'
   '2f76ecb8b691f09206675483d838f54e341d45927d78671e2ece1ed831730ef4'
   '86b7b325d0b137e7b19b40098f66405ca19e1e34378172c6139e1777beac474d'

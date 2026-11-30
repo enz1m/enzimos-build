@@ -19,6 +19,8 @@ ROOTS = (
     'linux-firmware-radeon', 'linux-firmware-realtek', 'linux-firmware-atheros',
     'linux-firmware-mediatek', 'linux-firmware-broadcom', 'linux-firmware-other',
     'intel-ucode', 'amd-ucode', 'enzimos-native-policy', 'enzimos-rust-packages',
+    # Restore admission checks the full native policy runtime, including its update workers.
+    'enzimos-rust-updates',
     'enzimos-rust-recovery-ui', 'xdg-desktop-portal-hyprland', 'tomlplusplus', 'libheif',
     'libjxl', 'gdk-pixbuf2', 'libei', 'xcb-util-errors', 'xcb-util-wm', 'hyprlang', 'hyprutils',
     'libdisplay-info', 'xorg-xwayland', 'xorg-xkbcomp', 'xkeyboard-config', 'lua',
