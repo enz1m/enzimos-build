@@ -13,6 +13,8 @@ class NativePayload(unittest.TestCase):
     def fixture(self, root, component='store', case=None, version='0.1.0'):
         name, status, executable = COMPONENTS[component]
         package = root/'native.pkg.tar.zst'; body = b'fixture native executable'
+        patched = component == 'keyring' and case != 'unpatched-keyring'
+        if patched: body += b' dev.enzui.SecretPrompter1'
         identity = 'wrong' if case == 'identity' else name
         arch = 'any' if component == 'archive-keyring' else 'x86_64'
         info = f'pkgname = {identity}\npkgver = {version}-1\narch = {arch}\n'.encode()
@@ -51,6 +53,7 @@ class NativePayload(unittest.TestCase):
                 if case == 'missing-keyring-helper' and path == 'usr/lib/oo7-daemon-login': continue
                 if case == 'missing-console' and path == 'usr/bin/agreety': continue
                 data = b'fixture portal file'
+                if patched and path.endswith('pam_oo7.so'): data += b' oo7-daemon.service'
                 expected[path] = {'sha256':hashlib.sha256(data).hexdigest(), 'mode':mode}
                 members.append((path,data,mode))
         if case in ('configuration', 'wrong-configuration', 'executable-configuration'):
@@ -162,7 +165,7 @@ class NativePayload(unittest.TestCase):
             result = stage(self.fixture(root, 'keyring', version='0.7.1'), media, 'keyring')
             self.assertEqual(result['package_name'], 'enzimos-keyring')
             self.assertEqual(result['replaces'], 'gnome-keyring')
-        for case in ('missing-keyring-pam', 'missing-keyring-helper', 'no-conflict'):
+        for case in ('missing-keyring-pam', 'missing-keyring-helper', 'no-conflict', 'unpatched-keyring'):
             with self.subTest(component='keyring', case=case), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory); media = root / 'media'; media.mkdir()
                 with self.assertRaises(ValueError): stage(self.fixture(root, 'keyring', case), media, 'keyring')

@@ -48,7 +48,14 @@ KEYRING_FILES = {'usr/lib/security/pam_oo7.so': 0o755,
                  'usr/lib/systemd/user/oo7-daemon.service': 0o644,
                  'usr/lib/systemd/user/oo7-portal.service': 0o644,
                  'usr/share/xdg-desktop-portal/portals/oo7-portal.portal': 0o644,
-                 'usr/share/libalpm/hooks/95-enzimos-keyring.hook': 0o644}
+                 'usr/share/libalpm/hooks/95-enzimos-keyring.hook': 0o644,
+                 'usr/share/dbus-1/session.d/enzimos-no-gcr-prompter.conf': 0o644,
+                 'usr/local/share/dbus-1/services/org.gnome.keyring.SystemPrompter.service': 0o644,
+                 'usr/local/share/dbus-1/services/org.gnome.keyring.PrivatePrompter.service': 0o644}
+# oo7 built without the enzUI patch falls back to the GNOME prompter, and its
+# PAM module no longer starts the daemon, which leaves the login keyring locked.
+KEYRING_MARKERS = {'usr/bin/oo7-daemon': b'dev.enzui.SecretPrompter1',
+                   'usr/lib/security/pam_oo7.so': b'oo7-daemon.service'}
 PORTAL_FILES = {'usr/bin/hyprland-share-picker': 0o755,
                 'usr/lib/systemd/user/xdg-desktop-portal-hyprland.service': 0o644,
                 'usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.hyprland.service': 0o644,
@@ -214,6 +221,8 @@ def stage(report_path, media, component):
             elif member.name in ('.MTREE', '.BUILDINFO'): pass
             elif member.name not in expected or member.mode != expected[member.name]['mode'] or hashlib.sha256(data).hexdigest() != expected[member.name]['sha256']:
                 raise ValueError('native package inventory mismatch')
+            if component == 'keyring' and member.name in KEYRING_MARKERS and KEYRING_MARKERS[member.name] not in data:
+                raise ValueError('keyring package lacks the enzUI prompter and login integration')
     actual = {path for path in seen if path in expected}
     if actual != set(expected) or info is None: raise ValueError('incomplete native package inventory')
     architecture = 'any' if component == 'archive-keyring' else 'x86_64'
