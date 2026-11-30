@@ -5,6 +5,9 @@ Operation = Upgrade
 Target = linux
 Target = enzimos-recovery-env
 Target = enzimos-rust-recovery-ui
+Target = enzimos-rust-packages
+Target = enzimos-native-policy
+Target = enzimos-rust-updates
 Target = enzimos-desktop-runtime
 
 [Action]
