@@ -74,7 +74,8 @@ COMPONENTS = (
 )
 SURFACE_TOUCH = 'enzimos-ipts-dkms'
 SURFACE_ARCH = ('dkms', 'linux-headers', 'linux-lts-headers')
-OPTIONAL_COMPONENTS = ('enzimos-xdg-desktop-portal-hyprland', SURFACE_TOUCH)
+CUPS_PACKAGES = ('cups', 'libcups')
+OPTIONAL_COMPONENTS = ('enzimos-xdg-desktop-portal-hyprland', SURFACE_TOUCH, *CUPS_PACKAGES)
 BUILDER = 'enzimos-builder'
 INSIDE = Path('/work')
 
@@ -515,6 +516,19 @@ def resolve_arch(work, mirror, requested, *, surface_touch=False):
 
 
 
+def printing_replacements(arch, components):
+    pair = set(CUPS_PACKAGES) & components.keys()
+    if not pair:
+        return pair
+    if len(pair) != len(CUPS_PACKAGES) or len({components[name]['version'] for name in pair}) != 1:
+        raise ValueError('the enzimOS CUPS archives must be a matched cups and libcups pair')
+    if not pair <= arch.keys() or any(
+        vercmp(components[name]['version'], arch[name]['version']) < 0 for name in pair
+    ):
+        raise ValueError('the enzimOS CUPS pair must cover the verified Arch CUPS version')
+    return pair
+
+
 def prepare_system_image(work, components, *, fast=False):
     from system_image import build, partition
     cohort = work / 'cohort'
@@ -529,6 +543,8 @@ def prepare_system_image(work, components, *, fast=False):
         replaced.add('xdg-desktop-portal-hyprland')
     records = [record for record in records if record['name'] not in replaced]
     base, _ = partition(records)
+    for name in printing_replacements(base, components):
+        del base[name]
     native = {name: record for name, record in components.items()
               if name not in ('enzimos-iso-runtime-layout', SURFACE_TOUCH)}
     image = work / 'build/system-image'
