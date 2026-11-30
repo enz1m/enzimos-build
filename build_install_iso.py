@@ -72,6 +72,10 @@ cp -a /desktop/. root/
 bsdtar -xpf /policy.pkg.tar.zst -C root --numeric-owner --exclude .PKGINFO --exclude .BUILDINFO --exclude .MTREE --exclude .INSTALL --exclude .CHANGELOG
 bsdtar -xpf /policy-native.pkg.tar.zst -C root --numeric-owner --exclude .PKGINFO --exclude .BUILDINFO --exclude .MTREE --exclude .INSTALL --exclude .CHANGELOG
 bsdtar -xpf /installer-native.pkg.tar.zst -C root --numeric-owner --exclude .PKGINFO --exclude .BUILDINFO --exclude .MTREE --exclude .INSTALL --exclude .CHANGELOG
+"""
+LIVE_SETUP = r"""
+set -euo pipefail
+cd /work
 while read -r source dest; do install -D -m "$( [[ $source == *.sh ]] && echo 0755 || echo 0644 )" "/installer/$source" "root/$dest"; done < live-files.txt
 compositor=usr/lib/enzui/compositor/hyprland-current-build
 compositor_bin=$compositor/enz-hyprland
@@ -114,6 +118,7 @@ mkdir -p root/etc/systemd/journald.conf.d
 printf '[Journal]\nForwardToConsole=yes\nTTYPath=/dev/ttyS0\nMaxLevelConsole=info\n' > root/etc/systemd/journald.conf.d/50-enzimos-live-serial.conf
 echo enzimos-live > root/etc/hostname
 echo LANG=C.UTF-8 > root/etc/locale.conf
+rm -f root/etc/os-release
 cp root/usr/share/enzimos/os-release root/etc/os-release
 # The live boot shows the enzimOS splash, as installed systems do.
 [[ -f root/usr/share/plymouth/themes/enzimos/enzimos.plymouth ]]
@@ -125,7 +130,7 @@ chown -h 0:0 root/etc/localtime
 
 
 def live_root(verified, cohort, desktop, out, version_file, policy_package, installer_package,
-              policy_runtime_package, *, installer=INSTALLER):
+              policy_runtime_package, *, installer=INSTALLER, system_image=None):
     """The live installer system: the verified packages (minus target-only ones), the enzUI
     desktop snapshot + graphical installer, as a root-owned squashfs; its own kernel and a
     small initramfs that mounts it (so the live kernel always matches its modules)."""
@@ -143,18 +148,22 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
                 '--ro-bind', str(cohort/'packages'), '/packages', '--ro-bind', str(Path(desktop).resolve(strict=True)), '/desktop',
                 '--ro-bind', str(Path(policy_package).resolve(strict=True)), '/policy.pkg.tar.zst', '--ro-bind', str(installer), '/installer', '--ro-bind', str(Path(installer_package).resolve(strict=True)), '/installer-native.pkg.tar.zst', '--ro-bind', str(Path(policy_runtime_package).resolve(strict=True)), '/policy-native.pkg.tar.zst', '--setenv', 'PATH', '/usr/bin', '--setenv', 'FAKEROOTDONTTRYCHOWN', '1', '--setenv', 'LANG', 'C.UTF-8', '--',
                 '/usr/bin/fakeroot', *(['-i', '/work/fakeroot.state'] if state_in else []), '-s', '/work/fakeroot.state', '--', '/usr/bin/bash', '-c', script]
-    run_command(fake(LIVE_SCRIPT, False), out, 'live-root', 1800)
+    if system_image is None:
+        run_command(fake(LIVE_SCRIPT + LIVE_SETUP, False), out, 'live-root', 1800)
+    else:
+        # Only the temporary mkinitcpio tree is modified here; the image stays sealed.
+        run_command(['unsquashfs', '-no-xattrs', '-processors', '4', '-no-progress',
+                     '-d', work/'root', system_image/'live.sfs'], out, 'live-tools-root', 1800)
+        run_command(fake(LIVE_SETUP, False), out, 'live-root', 1800)
     root = work/'root'
     modules = [d for d in (root/'usr/lib/modules').iterdir() if (d/'pkgbase').is_file() and (d/'pkgbase').read_text().strip() == 'linux']
     if len(modules) != 1:raise Invalid('exactly one live kernel expected')
     kver = modules[0].name
     artifacts = work/'artifacts';artifacts.mkdir()
-    # Extraction does not run package hooks. Populate static device groups and
-    # the hardware database before mkinitcpio copies them into the early boot.
+    # mkinitcpio includes accounts and hardware data from this build tree.
     run_command(builder_argv(root, artifacts, ['/usr/bin/systemd-sysusers']), out, 'live-sysusers', 60)
     run_command(builder_argv(root, artifacts, ['/usr/bin/systemd-hwdb', 'update', '--usr']), out, 'live-hwdb', 60)
-    # Live packages are extracted without pacman hooks. AT-SPI/GTK need this
-    # cache even in the installer kiosk; use the verified live GLib compiler.
+    # AT-SPI and GTK require the compiled schemas in the installer kiosk.
     schemas=root/'usr/share/glib-2.0/schemas'
     if schemas.is_dir() and any(schemas.glob('*.gschema.xml')):
         run_command(builder_argv(root, artifacts, ['/usr/bin/glib-compile-schemas','--strict','--targetdir=/tmp/artifacts','/usr/share/glib-2.0/schemas']), out, 'live-gsettings-schemas', 60)
@@ -169,6 +178,29 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
     # Development builds only (ENZIMOS_DEV_SSH_KEY): key-only SSH into the live installer.
     if (dev_key := dev_access.key()) is not None:
         dev_access.apply(root, dev_key)
+    if system_image is not None:
+        if dev_access.key() is not None:
+            raise Invalid('shared image media do not include developer login access')
+        overlay = set(LIVE_FILES.values()) | {
+            'usr/lib/enzimos-installer/VERSION', 'etc/fstab', 'etc/hostname', 'etc/locale.conf',
+            'etc/os-release', 'etc/localtime', 'etc/resolv.conf', 'etc/plymouth/plymouthd.conf',
+            'etc/systemd/system/default.target', 'etc/systemd/user/xdg-desktop-portal.service',
+            'etc/systemd/journald.conf.d/50-enzimos-live-serial.conf', 'var/lib/systemd/linger/root',
+            *('etc/systemd/system/graphical.target.wants/' + name for name in
+              ('enzimos-live-select.service', 'NetworkManager.service', 'systemd-resolved.service')),
+            *('etc/systemd/system/' + path.name for path in
+              (root/'etc/systemd/system').iterdir() if path.is_symlink()
+              and os.readlink(path) == '/dev/null'),
+        }
+        run_command(['bsdtar', '-cf', root/'usr/lib/enzimos-live/overlay.tar',
+                     '--uid', '0', '--gid', '0', '-C', root, *sorted(overlay)],
+                    out, 'live-overlay', 120)
+        inventory = {line.split(' ', 1)[0] for line in (system_image/'packages.txt').read_text().splitlines()}
+        omitted = sorted(record['name'] for record in verified['packages'] if record['name'] not in inventory)
+        return {'kernel': kver, 'packages': len(inventory),
+                'excluded': omitted, 'squashfs': system_image/'live.sfs',
+                'vmlinuz': artifacts/'vmlinuz-linux'}
+
     # ENZIMOS_DEV_FAST: quick compression for iteration (larger image, same contents).
     level, processors = ('3', '8') if os.environ.get('ENZIMOS_DEV_FAST') else ('15', '2')
     # Files the unprivileged build steps created are the real user's; they belong to root.
@@ -180,7 +212,7 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
             'vmlinuz': artifacts/'vmlinuz-linux'}
 
 
-def build_media_initrd(root, artifacts, media, out, kernel, signed):
+def build_media_initrd(root, artifacts, media, out, kernel, signed, shared=False):
     config = (root / 'etc/mkinitcpio-live.conf').read_text()
     rescue_config = (root / 'usr/lib/enzimos-native/recovery-rust-mkinitcpio.conf').read_text()
     rescue_modules = re.search(r'^MODULES=\(([^)]*)\)$', rescue_config, re.MULTILINE)
@@ -200,7 +232,10 @@ def build_media_initrd(root, artifacts, media, out, kernel, signed):
         raise Invalid('media initramfs hook contract changed')
     (hooks / 'enzimos-media-rescue').write_text(hook.replace(installed_init, ''))
 
-    if signed:
+    if shared:
+        config = config.replace('BINARIES=(', 'BINARIES=(/usr/bin/bsdtar ', 1)
+        config = config.replace('FILES=(', 'FILES=(/usr/lib/enzimos-live/overlay.tar ', 1)
+    if signed or shared:
         script = root / 'usr/lib/enzimos-live/live-root.sh'
         text = script.read_text()
         needle = 'mount -t squashfs '
@@ -329,13 +364,13 @@ GAMING_STAGE_FILES = ('usr/lib/modules-load.d/30-enzimos-controller.conf',
                         for unit in ('enzimos-backup', 'enzimos-scrub', 'enzimos-deferred', 'enzimos-home-history')))
 
 
-def check_desktop_integration_packages(desktop, names):
+def check_desktop_integration_packages(desktop, names, *, optional=()):
     if (Path(desktop) / 'usr/lib/enzui/bin/enzui-password-hash').is_file():
         missing = LOGIN_PERSONALIZATION - set(names)
         if missing:
             raise Invalid('login personalization providers missing: ' + ', '.join(sorted(missing)))
     if (Path(desktop) / DESKTOP_INTEGRATION_MARKER).is_file():
-        missing = DESKTOP_INTEGRATION - set(names)
+        missing = DESKTOP_INTEGRATION - set(names) - set(optional)
         if missing:
             raise Invalid('desktop integration providers missing: ' + ', '.join(sorted(missing)))
         root = Path(desktop).resolve(strict=True)
@@ -495,11 +530,13 @@ def write_media_checksums(media):
                 raise Invalid('Flatpak repository symlink must reference a regular repository file')
         elif not path.is_file():
             continue
+        if source.stat().st_size >= 4 * 1024**3:
+            raise Invalid(f'installation media file exceeds FAT32 maximum: {path.relative_to(media)}')
         entries.append(f'{digest(source)}  {path.relative_to(media)}\n')
     (media/'SHA256SUMS').write_text(''.join(entries))
 
 
-def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, desktop=None, backend_build=None, flatpak=None, update_build=None, secure_key=None, secure_certificate=None, mcp_build=None, ai_build=None, activity_build=None, store_build=None, permissions_build=None, harness_build=None, developer_build=None, remote_build=None, background_build=None, terminal_build=None, installer_build=None, monitor_build=None, portal_build=None, greetd_build=None, recovery_env_build=None, enzimos_flatpak=None, app_builds=None, keyring_build=None, phone_build=None, mount_build=None, aft_build=None, icon_theme_build=None, archive_keyring_build=None, *, runtime_repos=RUNTIME_REPOS, surface_touch_package=None, desktop_package=None, secure_shim=None):
+def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, desktop=None, backend_build=None, flatpak=None, update_build=None, secure_key=None, secure_certificate=None, mcp_build=None, ai_build=None, activity_build=None, store_build=None, permissions_build=None, harness_build=None, developer_build=None, remote_build=None, background_build=None, terminal_build=None, installer_build=None, monitor_build=None, portal_build=None, greetd_build=None, recovery_env_build=None, enzimos_flatpak=None, app_builds=None, keyring_build=None, phone_build=None, mount_build=None, aft_build=None, icon_theme_build=None, archive_keyring_build=None, *, runtime_repos=RUNTIME_REPOS, surface_touch_package=None, desktop_package=None, secure_shim=None, system_image=None):
     if not installer_build:raise Invalid('native installer package summary required for current live wrappers')
     if desktop_package and desktop:
         raise Invalid('choose the managed desktop archive or a legacy development stage')
@@ -533,10 +570,14 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         from native_apps_payload import replacement_names
         for report_path in (portal_build, greetd_build, keyring_build):
             if report_path: replaced.update(replacement_names(load(report_path)))
-        if replaced:
+        if replaced and system_image is None:
             if replaced - {r['name'] for r in verified['packages']} - ({'gnome-keyring'} if keyring_build else set()):raise Invalid('replaced Arch package missing from the reviewed cohort')
         target_packages = [r for r in verified['packages'] if r['name'] not in replaced]
-        if replaced:replaced_dependents(cohort, target_packages, replaced)
+        if system_image is not None:
+            replaced |= {'greetd', 'greetd-agreety', 'gnome-keyring', 'oo7'}
+            target_packages = [r for r in target_packages if r['name'] not in replaced]
+        elif replaced:
+            replaced_dependents(cohort, target_packages, replaced)
         if desktop_package:
             import desktop_package as managed_desktop
             desktop = out/'desktop-runtime'
@@ -547,7 +588,9 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         if terminal_build:
             from terminal_payload import overlay
             desktop = overlay(terminal_build, desktop, out/'terminal-desktop')
-        check_desktop_integration_packages(desktop, [r['name'] for r in verified['packages']])
+        check_desktop_integration_packages(
+            desktop, [r['name'] for r in verified['packages']],
+            optional=('fcitx5-chinese-addons',) if system_image is not None else ())
         xwayland = check_desktop_xwayland(desktop, [r['name'] for r in target_packages])
         if pbuild['release'] >= 136 and 'earlyoom' not in {r['name'] for r in verified['packages']}:
             raise Invalid('memory protection runtime missing from installer cohort')
@@ -555,6 +598,11 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         from rust_installer_payload import stage as stage_installer
         installer_admission = out/'native-installer';installer_admission.mkdir()
         native_installer = stage_installer(installer_build, installer_admission, installer)
+        if system_image is not None:
+            revisions = load(runtime_repos/'source-revisions.json')
+            installer_revision = native_installer['source_heads']['enzimos-installer']['local']
+            if revisions.get('enzimos-installer') != installer_revision:
+                raise Invalid('runtime layout and installer package must come from one revision')
         rust_summary = load(installer_build)
         from rust_runtime_payload import owned_paths as rust_owned_paths, stage as stage_rust_runtime
         runtime_admission = out/'native-target-runtime';runtime_admission.mkdir()
@@ -577,9 +625,11 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         if surface_names and (installer_version < (0, 2, 2, 1)
                               or not {'dkms', 'linux-headers', 'linux-lts-headers'} <= surface_names):
             raise Invalid('IPTS requires installer 0.2.2 and a complete conditional Arch build cohort')
+        if system_image is not None and (not desktop_package or installer_version < (0, 2, 3, 7)):
+            raise Invalid('shared system image requires a managed desktop and installer 0.2.3-7 or newer')
         flatpaks, enzimos_flatpaks = stage_flatpaks(
             media, flatpak, enzimos_flatpak, installer_version=installer_version)
-        live = live_root(verified, cohort, desktop, out, version, package, native_installer['package'], runtime_admission/'rust-packages.pkg.tar.zst', installer=installer)
+        live = live_root(verified, cohort, desktop, out, version, package, native_installer['package'], runtime_admission/'rust-packages.pkg.tar.zst', installer=installer, system_image=system_image)
         limine = out/'live/root/usr/share/limine'
         for name in ('limine-bios-cd.bin', 'limine-bios.sys'):
             shutil.copyfile(limine/name, stage/'boot/limine'/name)
@@ -594,6 +644,12 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             name, title, options = profiles[0]
             profiles[0] = (name, title + ' with development access', options)
         shutil.copyfile(live['vmlinuz'], stage/'boot/vmlinuz-linux')
+        nvidia = {'nvidia-open', 'nvidia-open-lts', 'nvidia-utils', 'lib32-nvidia-utils'}
+        if system_image is not None:
+            from system_image import NVIDIA, nvidia_devices, partition
+            _, extra = partition(target_packages)
+            target_packages = extra.values()
+            nvidia = NVIDIA
         by_name = {}
         for record in sorted(target_packages, key=lambda r: r['name']):
             filename = record['url'].rsplit('/', 1)[-1]
@@ -601,10 +657,10 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             by_name[record['name']] = name
             for suffix in ('', '.sig'):
                 os.link(cohort/'packages'/(filename+suffix), media/'packages'/(name+suffix))
-        # NVIDIA's proprietary userspace + open kernel modules: installed only on NVIDIA hardware.
-        nvidia = {'nvidia-open', 'nvidia-open-lts', 'nvidia-utils', 'lib32-nvidia-utils'}
         (media/'package-files.txt').write_text(''.join(filename+'\n' for name, filename in by_name.items()
                                                        if name not in nvidia and name not in surface_names))
+        if system_image is not None:
+            (media/'nvidia-devices.txt').write_text(nvidia_devices(media/'packages'/by_name['nvidia-utils']))
         (media/'nvidia-files.txt').write_text(''.join(by_name[x]+'\n' for x in sorted(nvidia & set(by_name))))
         if surface_names:
             (media/'surface-files.txt').write_text(''.join(by_name[x]+'\n' for x in sorted(surface_names)))
@@ -651,7 +707,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             updater = load(update_build)
             if updater.get('package_name') != 'enzimos-update-client' or digest(Path(updater['package'])) != updater['sha256']:raise Invalid('reviewed update client build required')
             shutil.copyfile(updater['package'], media/'update-client.pkg.tar.zst')
-        recovery_env = stage_recovery_env(recovery_env_build, media) if recovery_env_build else None
+        recovery_env = stage_recovery_env(recovery_env_build, media) if recovery_env_build and system_image is None else None
         broker = None
         if mcp_build:
             broker = load(mcp_build)
@@ -704,10 +760,18 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         if installer_version >= (0, 2, 2, 1):
             from storage_payload import measure
             manifest['storage_payload'] = measure(media)
+        if system_image is not None:
+            manifest['system_image'] = {'sha256': digest(media/'live.sfs'),
+                                        'packages_sha256': digest(system_image/'packages.txt')}
+            shutil.copyfile(system_image/'packages.txt', media/'system-packages.txt')
+            for archive in media.glob('*.pkg.tar.zst'):
+                if archive.name != 'ipts-dkms.pkg.tar.zst':
+                    archive.unlink()
+            manifest['storage_payload']['base_bytes'] = int((system_image/'installed-bytes').read_text())
         (media/'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
         write_media_checksums(media)
         initrd = build_media_initrd(
-            out/'live/root', out/'live/artifacts', media, out, live['kernel'], signed=bool(secure_media))
+            out/'live/root', out/'live/artifacts', media, out, live['kernel'], signed=bool(secure_media), shared=system_image is not None)
         os.link(initrd, stage/'boot/enzimos-live.img')
         if secure_media:
             report['signed_boot_artifacts'] = prepare(

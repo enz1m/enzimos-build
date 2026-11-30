@@ -60,7 +60,25 @@ else
     printf 'ENZIMOS_FIRSTBOOT_NVIDIA absent\n'
 fi
 check native-policy 'pacman -Q enzimos-native-policy'
-check package-files 'pacman -Qkq 2>&1 | grep -v "^enzimos" | wc -l | grep -qx 0 || true'
+if compgen -G '/var/lib/enzimos-control/installations/*/system-image.json' >/dev/null; then
+    check shared-image-inventory '
+        python - <<PYTHON
+import glob
+import json
+import subprocess
+receipt, = glob.glob("/var/lib/enzimos-control/installations/*/system-image.json")
+with open(receipt) as stream:
+    expected = json.load(stream)["installed"]
+installed = dict(line.split(" ", 1) for line in subprocess.check_output(["pacman", "-Q"], text=True).splitlines())
+assert installed == expected
+PYTHON
+    '
+    check shared-image-input-packages 'pacman -Q linux linux-lts fcitx5 noto-fonts-cjk && ! pacman -Q fcitx5-chinese-addons && ! pacman -Q lib32-nvidia-utils'
+    check live-overlay-absent '! id enzimos-live && [[ ! -e /etc/sudoers.d/enzimos-live && ! -e /usr/lib/enzimos-live/overlay.tar ]] && ! grep -q "^tmpfs /run " /etc/fstab'
+    pacman -Qkk > /var/log/enzimos-firstboot-qkk.log 2>&1
+    check shared-image-owned-files '! grep -q "^[^ ]*: .* [1-9][0-9]* altered files" /var/log/enzimos-firstboot-qkk.log'
+fi
+check package-files 'pacman -Qkq'
 check authority-files '[[ -s /etc/pacman.d/gnupg/pubring.gpg && -s /etc/pacman.d/gnupg/approved.trust && -s /etc/pacman.d/gnupg/gpg.conf ]]'
 check authority-identity '/usr/lib/enzimos-native/enzimos-policy authority check >/dev/null'
 check os-release-enzimos 'grep -qx "NAME=\"enzimOS\"" /etc/os-release && grep -qx ID_LIKE=arch /etc/os-release'

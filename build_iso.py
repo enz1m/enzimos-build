@@ -54,7 +54,7 @@ TOOLS = ('python', 'bubblewrap', 'fakeroot', 'libarchive', 'squashfs-tools', 'xo
 # The seed purpose whose reviewed package set the media carry.
 PURPOSE = 'install-media-desktop-login-not-release-payload'
 # Arch packages the enzimOS components need beyond the reviewed set.
-EXTRA_ARCH = ('greetd-agreety', 'linux-firmware-marvell', 'gst-plugin-va', 'gst-plugins-bad', 'libnotify', 'poppler-glib',
+EXTRA_ARCH = ('squashfs-tools', 'linux-firmware-marvell', 'gst-plugin-va', 'gst-plugins-bad', 'libnotify', 'poppler-glib',
               'xorg-xkbcomp', 'libbsd', 'libmd', 'noise-suppression-for-voice')
 # enzimOS packages the media carry, by name. The newest version across the
 # enzimos-os and enzimos repositories is used.
@@ -373,8 +373,14 @@ def enzimos_packages(work, base_url):
                 continue
             raise SystemExit(f'{name} is not published in {", ".join(ENZIMOS_REPOSITORIES)}')
         chosen[name] = best
-    if vercmp(chosen['enzimos-rust-installer'][1]['version'], '0.2.3-2') < 0:
-        raise SystemExit('the published installer must support package-owned desktop media')
+    if vercmp(chosen['enzimos-rust-installer'][1]['version'], '0.2.3-7') < 0:
+        raise SystemExit('the published installer must support the shared system image')
+    if vercmp(chosen['enzimos-recovery-env'][1]['version'], '0.1.0-7') < 0:
+        raise SystemExit('the published recovery package must generate its image from the system')
+    if vercmp(chosen['enzimos-iso-runtime-layout'][1]['version'], '0.1.0-11') < 0:
+        raise SystemExit('the published runtime layout must supply the shared-image live overlay')
+    if vercmp(chosen['enzimos-desktop-runtime'][1]['version'], '0.1.0-13') < 0:
+        raise SystemExit('the published desktop runtime must expose both recovery restore actions')
     files = target / 'packages'
     files.mkdir(exist_ok=True)
     result = {}
@@ -401,15 +407,20 @@ def bare(relation):
 def requested_packages(components):
     sys.path.insert(0, str(HERE))
     from headless_plan import seed_purposes
+    from system_image import FIRMWARE, NVIDIA, OMIT
     names = set(seed_purposes()[PURPOSE]) | set(EXTRA_ARCH)
+    names -= OMIT | {'linux-firmware', 'greetd', 'greetd-agreety'}
+    names |= FIRMWARE | NVIDIA
+    if 'enzimos-xdg-desktop-portal-hyprland' in components:
+        names.discard('xdg-desktop-portal-hyprland')
     native = set(components)
     for record in components.values():
         native.update(bare(p) for p in record['provides'])
     for name, record in components.items():
-        if name in ('enzimos-iso-runtime-layout', 'enzimos-recovery-env', SURFACE_TOUCH):
+        if name in ('enzimos-iso-runtime-layout', SURFACE_TOUCH):
             continue
         names.update(d for d in record['depends'] if bare(d) not in native)
-    return sorted(names)
+    return sorted(names - OMIT)
 
 
 def resolve_arch(work, mirror, requested, *, surface_touch=False):
@@ -503,6 +514,29 @@ def resolve_arch(work, mirror, requested, *, surface_touch=False):
     return cohort
 
 
+
+def prepare_system_image(work, components, *, fast=False):
+    from system_image import build, partition
+    cohort = work / 'cohort'
+    verified = work / 'build/image-verification'
+    verified.mkdir()
+    run('chown', f'{BUILDER}:{BUILDER}', verified)
+    run('runuser', '-u', BUILDER, '--', 'python3', '-B', HERE / 'verify_system_image.py',
+        cohort, verified)
+    records = json.loads((verified / 'verification/verification.json').read_text())['packages']
+    replaced = {'greetd', 'greetd-agreety', 'gnome-keyring', 'oo7'}
+    if 'enzimos-xdg-desktop-portal-hyprland' in components:
+        replaced.add('xdg-desktop-portal-hyprland')
+    records = [record for record in records if record['name'] not in replaced]
+    base, _ = partition(records)
+    native = {name: record for name, record in components.items()
+              if name not in ('enzimos-iso-runtime-layout', SURFACE_TOUCH)}
+    image = work / 'build/system-image'
+    build(image, native, repo_key=work / 'enzimos/enzimos-packages.asc',
+          repo_fingerprint=ENZIMOS_KEY, arch=base, cohort=cohort,
+          verification=verified / 'admission', fast=fast)
+    run('chown', f'{BUILDER}:{BUILDER}', image / 'live.sfs')
+
 def inside(options):
     work = INSIDE
     options = json.loads(options)
@@ -523,6 +557,7 @@ def inside(options):
         elif path.exists():
             path.unlink()
     (work / 'build').mkdir()
+    prepare_system_image(work, components, fast=options['fast'])
     run('chown', f'{BUILDER}:{BUILDER}', work / 'build')
     result = run('runuser', '-u', BUILDER, '--', '/usr/bin/python3', '-I', HERE / 'build_iso.py',
                  '--assemble', json.dumps(options), check=False,
@@ -559,15 +594,11 @@ def assemble(options):
     packages = {name: Path(record['path']) for name, record in components.items()}
     desktop_package = packages.pop('enzimos-desktop-runtime')
     layout = extract_data(packages.pop('enzimos-iso-runtime-layout'), build / 'runtime-layout', 'runtime-layout')
-    recovery = packages.pop('enzimos-recovery-env')
+    packages.pop('enzimos-recovery-env')
     surface_touch = packages.pop(SURFACE_TOUCH, None)
     log('writing component reports from the published packages')
     iso_reports.require_rolling_update_client(packages['enzimos-update-client'])
     reports = iso_reports.write(build / 'reports', packages)
-    recovery_report = build / 'reports/recovery-env.json'
-    recovery_report.write_text(json.dumps({'schema': 1, 'status': 'PASS-recovery-env-built',
-                                           'package': str(recovery), 'sha256': iso_reports.sha256(recovery),
-                                           'release_authorized': False}, indent=2) + '\n')
     flatpak = {}
     if not options['no_flatpak']:
         log('exporting the default Flatpak apps and their runtimes')
@@ -587,8 +618,9 @@ def assemble(options):
     apps = reports.pop('app_builds')
     report = build_install_iso.build(
         None, cohort, policy, cohort / 'keyring', cohort / 'trust-lock.json', build / 'iso', label,
-        recovery_env_build=recovery_report, app_builds=apps, runtime_repos=layout,
-        surface_touch_package=surface_touch, desktop_package=desktop_package, **flatpak, **secure, **reports)
+        app_builds=apps, runtime_repos=layout,
+        surface_touch_package=surface_touch, desktop_package=desktop_package,
+        system_image=build / 'system-image', **flatpak, **secure, **reports)
     iso = Path(report['iso'])
     (build / 'result.json').write_text(json.dumps({
         'iso': str(iso.relative_to(work)), 'iso_sha256': report['iso_sha256'], 'iso_bytes': report['iso_bytes'],

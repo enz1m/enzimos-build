@@ -15,8 +15,7 @@ cd enzimos-build
 sudo python3 build_iso.py --output ~/enzimos-iso
 ```
 
-The output directory receives the ISO (`enzimos-YYYYMMDD-x86_64.iso`, about
-11.4 GB), its SHA-256 checksum, a JSON summary of the package versions and the
+The output directory receives the ISO (`enzimos-YYYYMMDD-x86_64.iso`), its SHA-256 checksum, a JSON summary of the package versions and the
 assembler's `build.json`. Each build uses the newest published packages:
 
 - Arch Linux packages from the Arch mirrors, checked against the Arch Linux
@@ -27,25 +26,41 @@ assembler's `build.json`. Each build uses the newest published packages:
 - the default Flatpak apps from [flatpak.enzim.dev](https://flatpak.enzim.dev)
   and their Flathub runtimes.
 
+The ISO carries one pacman-owned system image. The live installer applies its
+kiosk configuration in RAM. Installation verifies and extracts the image and
+installs the packages selected for NVIDIA or Surface IPTS hardware from the
+offline pool. The standard and LTS kernels are in the system image.
+
+Fresh installations include fcitx5 and CJK fonts. To use the Chinese input
+methods, run `sudo pacman -Syu fcitx5-chinese-addons` and add the desired input
+method in Fcitx.
+
+The generated recovery package is built with `makepkg` from `recovery-env/`.
+It rebuilds the independent recovery image on the EFI system partition from
+installed package files. The installed Secure Boot policy signs the recovery
+UKIs with the machine's owner key.
+
 This repository pins only the package names (`build_iso.py` and
 `headless_plan.py`). The builder prepares an Arch build root from the
 signature-checked Arch bootstrap image, so any distribution can host the
-build. Root access is used only for that build root; the packages are verified
-and the ISO is assembled by an unprivileged user inside it, so the host kernel
-must allow unprivileged user namespaces.
+build. Root access prepares the build root and installs the verified packages
+into the shared system image. The unprivileged ISO assembler runs inside the
+build root, so the host kernel must allow unprivileged user namespaces.
 
-A first build downloads about 7 GB and uses about 32 GB in the work directory
+The first build fills the package cache in the work directory
 (`--work`, default `OUTPUT/work`). Later builds reuse the downloads. Use
 `--fast` for quicker compression while testing and `--no-flatpak` to leave out
 the offline apps. Supply `--secure-key` and `--secure-certificate` to sign the
 boot files for firmware that trusts your own Secure Boot key.
 
-The signed `enzimos-desktop-runtime` package supplies the live desktop and
-installs through pacman on the target. It includes the private compositor,
+The signed `enzimos-desktop-runtime` package supplies the live and installed desktops. It includes the private compositor,
 aquamarine, the matching scene plugin, the Shell, portal backends and the
 private Xwayland companion. The assembler checks the companion executable,
 license and runtime packages against the desktop build receipt and the Arch
-cohort. Installer 0.2.3-2 or newer is required.
+cohort. The shared image requires installer 0.2.3-7, recovery environment
+0.1.0-7, ISO runtime layout 0.1.0-11 and desktop runtime 0.1.0-13 or newer.
+The runtime layout records the source revision used to build the installer
+package. The desktop runtime includes both snapshot and backup restore.
 
 ### Check the image in a VM
 
@@ -56,15 +71,12 @@ python3 -c "import install_iso_vm as v; print(v.run('install', 'uefi', '/tmp/enz
     iso='$HOME/enzimos-iso/enzimos-YYYYMMDD-x86_64.iso', guest_ram_mib=4096))"
 ```
 
-The installer stages the native packages in RAM (about 1.6 GB; the AI models
-are read from the medium), so the VM needs at least 4 GiB and the host about
-8 GiB of free memory. Release images were qualified with an 8 GiB guest and a
-64 GiB target disk. Installer 0.2.2 calculates the minimum before
-partitioning. The 2026-11-28 package and Flatpak selection needs **31 GiB** on
-an 8 GiB VM without NVIDIA graphics, or **32 GiB** with the maximum default
-8 GiB swap file. NVIDIA graphics and Surface IPTS can increase the
-requirement. The graphical installer shows the minimum for the running
-machine and media.
+The shared image is read from the media and unpacked directly on the target.
+The installer stages only selected hardware packages in RAM. Use at least
+4 GiB of guest RAM and about 8 GiB of available host memory. A 64 GiB target
+disk gives the release fixture room for the bundled apps, swap and recovery.
+The installer calculates the minimum before partitioning. NVIDIA graphics
+and Surface IPTS can increase the requirement.
 
 The media manifest records installed package and model sizes, the unpacked
 desktop stage, and the uncompressed OSTree objects for the offline Flatpaks.
@@ -222,7 +234,7 @@ in the package cohort so the live and installed systems can load Marvell Wi-Fi
 firmware. By default the five runtime source
 checkouts go beside this repository. Use `--runtime-repos` to point at another
 parent directory and `--installer-build` for the paired runtime package summary.
-Use `--recovery-env-build` to include a separately built recovery environment.
+Legacy development media can include an archived recovery package with `--recovery-env-build`.
 `recovery_env.py` takes the ESP publisher and the initramfs root script from
 `recovery-env/`. On an owner-signed install the publisher asks the native policy
 for owner-signed recovery UKIs instead of writing the split-kernel entry, and the
