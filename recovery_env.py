@@ -152,7 +152,7 @@ def package(output, artifacts, release=1):
     (work/'enzimos-recovery-env.conf').write_text(ENTRY)
     (work/'enzimos-recovery-env-publish.service').write_text(PUBLISH_UNIT)
     (work/'enzimos-recovery-env.hook').write_text(PUBLISH_HOOK)
-    shutil.copyfile(env_source('recovery-env-publish'), work/'recovery-env-publish')
+    shutil.copyfile(env_source('recovery-env-publish-archive'), work/'recovery-env-publish')
     lib = '"$pkgdir/usr/lib/enzimos/recovery-env'
     installs = ''.join(f'  install -Dm644 "$startdir/{n}" {lib}/{n}"\n' for n in ('vmlinuz', 'initrd.img', 'base.sfs', 'usr.sfs', 'enzimos-recovery-env.conf'))
     (work/'PKGBUILD').write_text(f"""pkgname=enzimos-recovery-env

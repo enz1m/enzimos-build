@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Build and publish the independent enzimOS Recovery environment
+ConditionPathExists=/boot/loader/entries
+RequiresMountsFor=/boot
+After=local-fs.target enzimos-recovery-image.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/enzimos/recovery-env-publish
+TimeoutStartSec=20min
+
+[Install]
+WantedBy=multi-user.target

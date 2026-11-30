@@ -1,0 +1,58 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+# Recovery environment, before the recovery screen: find the enzimOS
+# installation on the disk this environment booted from, unlock it (the
+# passphrase is asked on the boot console), mount it where the recovery tools
+# expect it, and import its administrator accounts: they authorize recovery
+# actions exactly as on the installed system. Without an installation (or
+# with the passphrase declined) recovery still offers restoring a backup.
+set -uo pipefail
+export PATH=/usr/bin
+state=/run/enzimos-recovery-env
+installed=/run/enzimos-installed
+esp=$(findmnt -n -o SOURCE "$state/esp" 2>/dev/null)
+disk=$(lsblk -ndo PKNAME "$esp" 2>/dev/null)
+[[ -n $disk ]] || { echo "recovery: boot disk unknown"; exit 0; }
+root=$(lsblk -nrpo NAME,PARTLABEL "/dev/$disk" | awk '$2=="enzimos-root"{print $1; exit}')
+[[ -n $root ]] || { echo "recovery: no enzimOS installation on /dev/$disk"; exit 0; }
+device=$root
+if [[ $(blkid -s TYPE -o value "$root") == crypto_LUKS ]]; then
+	systemctl start systemd-ask-password-console.path
+	if ! /usr/lib/systemd/systemd-cryptsetup attach enzimos-crypt "$root" - tries=3; then
+		echo "recovery: the installation stays locked"; exit 0
+	fi
+	device=/dev/mapper/enzimos-crypt
+fi
+mkdir -p "$installed/root" /var/lib/enzimos-control
+mount -o ro,rescue=nologreplay,subvol=enzimos-root "$device" "$installed/root" || { echo "recovery: installed root unreadable"; exit 0; }
+# Personal files appear where the file rescue panels look for them.
+mount -o ro,rescue=nologreplay,subvol=enzimos-home "$device" /home || true
+# Btrfs shares log replay options across subvolumes of the same filesystem.
+mount -o ro,rescue=nologreplay,subvol=enzimos-control "$device" /var/lib/enzimos-control || true
+# The recovery screen speaks the installation's language.
+if [[ -f $installed/root/etc/locale.conf ]]; then
+	install -m 0644 "$installed/root/etc/locale.conf" /etc/locale.conf
+fi
+if [[ -f $installed/root/etc/enzimos/storage.json ]]; then
+	install -D -m 0644 "$installed/root/etc/enzimos/storage.json" /etc/enzimos/storage.json
+fi
+# Administrators (wheel members) of the installation authorize recovery here.
+admins=$(awk -F: '$1=="wheel"{print $4}' "$installed/root/etc/group" | tr ',' ' ')
+added=()
+for user in $admins; do
+	[[ $user =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || continue
+	grep -q "^$user:" /etc/passwd && continue
+	line=$(grep "^$user:" "$installed/root/etc/passwd") || continue
+	secret=$(grep "^$user:" "$installed/root/etc/shadow") || continue
+	IFS=: read -r name _ uid gid gecos home _ <<< "$line"
+	printf '%s:x:%s:%s:%s:%s:/bin/sh\n' "$name" "$uid" "$gid" "$gecos" "$home" >> /etc/passwd
+	printf '%s\n' "$secret" >> /etc/shadow
+	grep -q "^[^:]*:[^:]*:$gid:" /etc/group || printf '%s:x:%s:\n' "$name" "$gid" >> /etc/group
+	added+=("$user")
+done
+if ((${#added[@]})); then
+	members=$(IFS=,; echo "${added[*]}")
+	sed -i "s/^\(wheel:[^:]*:[^:]*:\)\(.*\)$/\1\2${members:+,}$members/; s/^\(wheel:[^:]*:[^:]*:\),/\1/" /etc/group
+fi
+touch "$state/attached"
+echo "recovery: attached $root (${#added[@]} administrators)"

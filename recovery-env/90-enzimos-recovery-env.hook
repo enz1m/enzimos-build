@@ -1,0 +1,13 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = linux
+Target = enzimos-recovery-env
+Target = enzimos-rust-recovery-ui
+Target = enzimos-desktop-runtime
+
+[Action]
+Description = Scheduling publication of the enzimOS Recovery environment...
+When = PostTransaction
+Exec = /usr/lib/enzimos/recovery-env-publish --schedule

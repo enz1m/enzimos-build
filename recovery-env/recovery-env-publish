@@ -1,30 +1,67 @@
-#!/bin/sh
+#!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-# Put the installed recovery environment on the ESP with its boot entry, after
-# installation and after each package upgrade. Files are copied whole and
-# renamed into place; unchanged ones are left alone. Without systemd-boot
-# (BIOS installs) nothing is done.
-set -eu
-src=/usr/lib/enzimos/recovery-env
+set -euo pipefail
+export PATH=/usr/bin
 esp=/boot
-[ -d "$esp/loader/entries" ] || exit 0
-dst="$esp/enzimos/recovery-env"
-mkdir -p "$dst"
-for f in vmlinuz initrd.img base.sfs usr.sfs; do
-	if ! cmp -s "$src/$f" "$dst/$f"; then
-		cp "$src/$f" "$dst/.$f.new"
-		sync -f "$dst/.$f.new"
-		mv -f "$dst/.$f.new" "$dst/$f"
-	fi
+data=/usr/lib/enzimos/recovery-env
+dst=$esp/enzimos/recovery-env
+entry=$esp/loader/entries/enzimos-recovery-env.conf
+state=/var/lib/enzimos/recovery-env
+secure=/var/lib/enzimos-control/secure-boot/config.json
+[[ -d $esp/loader/entries ]] || exit 0
+
+if [[ ${1:-} == --schedule ]]; then
+    if [[ -d /run/systemd/system ]]; then
+        systemctl --no-block start enzimos-recovery-env-publish.service
+    fi
+    exit 0
+fi
+[[ $# == 0 ]]
+
+install -d -m0700 "$state"
+exec 9>"$state/lock"
+flock 9
+for attempt in {1..120}; do
+    [[ -e /var/lib/pacman/db.lck ]] || break
+    sleep 1
+done
+[[ ! -e /var/lib/pacman/db.lck ]]
+inventory=$(pacman -Q | sha256sum)
+inventory=${inventory%% *}
+images=(vmlinuz initrd.img base.sfs usr.sfs)
+publish_entry() {
+    if [[ -e $secure ]]; then
+        /usr/lib/enzimos-native/enzimos-policy secure-boot recovery-entries
+    elif [[ ! -f $entry ]]; then
+        cp "$data/enzimos-recovery-env.conf" "$entry.new"
+        mv -f "$entry.new" "$entry"
+    fi
+}
+if [[ -f $state/inventory && $(<"$state/inventory") == "$inventory" && -f $state/images ]] &&
+   (cd "$dst" && sha256sum --check --status "$state/images"); then
+    publish_entry
+    exit
+fi
+
+work=$(mktemp -d "$state/build.XXXXXXXX")
+cleanup() {
+    [[ $work == "$state"/build.* ]] && find "$work" -xdev -depth -delete
+}
+trap cleanup EXIT
+mkdir -p "$work/images" "$dst"
+unshare --mount --propagation private "$data/build-from-system.py" "$work/root" "$work/images"
+current=$(pacman -Q | sha256sum)
+[[ ${current%% *} == "$inventory" && ! -e /var/lib/pacman/db.lck ]]
+(cd "$work/images" && sha256sum "${images[@]}") >"$work/images.sha256"
+for name in "${images[@]}"; do
+    cp "$work/images/$name" "$dst/.$name.new"
 done
 sync -f "$dst"
-# Shim refuses this split kernel on an owner-signed installation, and the
-# refused load changes PCR 7, so the next boot could not unlock from the TPM.
-# The native policy lists the environment there only as an owner-signed UKI.
-if [ -e /var/lib/enzimos-control/secure-boot/config.json ]; then
-	exec /usr/lib/enzimos-native/enzimos-policy secure-boot recovery-entries
-fi
-if ! cmp -s "$src/enzimos-recovery-env.conf" "$esp/loader/entries/enzimos-recovery-env.conf"; then
-	cp "$src/enzimos-recovery-env.conf" "$esp/loader/entries/.enzimos-recovery-env.conf.new"
-	mv -f "$esp/loader/entries/.enzimos-recovery-env.conf.new" "$esp/loader/entries/enzimos-recovery-env.conf"
-fi
+for name in "${images[@]}"; do
+    mv -f "$dst/.$name.new" "$dst/$name"
+done
+sync -f "$dst"
+publish_entry
+mv -f "$work/images.sha256" "$state/images"
+printf '%s\n' "$inventory" >"$work/inventory"
+mv -f "$work/inventory" "$state/inventory"

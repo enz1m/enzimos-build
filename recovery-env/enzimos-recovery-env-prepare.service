@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Attach the enzimOS installation to the recovery environment
+After=systemd-udev-settle.service local-fs.target
+Wants=systemd-udev-settle.service
+Before=greetd.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/enzimos-recovery-env/recovery-env-prepare
+StandardOutput=journal+console
+TimeoutStartSec=infinity
+[Install]
+WantedBy=graphical.target

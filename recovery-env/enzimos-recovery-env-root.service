@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# Initramfs only (pulled in by rd.systemd.wants= on the recovery command line).
+[Unit]
+Description=enzimOS recovery environment root (RAM root, /usr from the ESP)
+DefaultDependencies=no
+After=systemd-udev-trigger.service systemd-udevd.service
+Before=initrd-root-fs.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bash /usr/lib/enzimos-recovery-env/recovery-env-root.sh
+StandardOutput=journal+console

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+pkgname=enzimos-recovery-env
+pkgver=0.1.0
+pkgrel=7
+pkgdesc='Build and publish the independent enzimOS recovery system'
+arch=('x86_64')
+license=('MIT')
+depends=('enzimos-rust-packages>=0.2.1-19' 'enzimos-rust-recovery-ui'
+         'enzimos-desktop-runtime' 'enzimos-native-policy' 'enzimos-greetd'
+         'squashfs-tools' 'python' 'linux' 'mkinitcpio' 'cifs-utils')
+source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
+        'recovery-env-prepare' 'enzimos-recovery-env-root.service'
+        'enzimos-recovery-env-prepare.service' 'enzimos-recovery-env-publish.service'
+        '90-enzimos-recovery-env.hook' 'enzimos-recovery-env.conf'
+        'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc')
+sha256sums=(
+  'a10414b522b862636ccd67043b631dc8152a3037ebef93b8f22aa2a49f215139'
+  'f21bb0eb88e8c4ed0b0a123fc28f0dc10dd589daa5cbaeff2e43fdea2f609007'
+  'e84442d2a87885dfb9977f6f8c5733029876105248ba156bb78353a890809399'
+  'f05f151dff34e2e54f27aca2710eb49587ecc13dad523f154cbfca7b8a210816'
+  '16665bb087d1c6089d855700f097dbe97bba0c4e41f8125ef058708cf6a7fba9'
+  '8d19461c2393ec6fabe833a4c9022756bdec4e79233fb922188d791d70124dda'
+  'e5b1d96b5d79b7292ac43b7bc3631f4f6b87d1ac34db654621f0ce9515970d8c'
+  'a9ca3a8e111c478c0269279117f228837ed98e2db1d9dbc8b562bd9be21b1be9'
+  '747398baf0c6aee8c2ddec7800791865fb2fa4093870b89c53eb81fdb1123557'
+  '72137bcd3f101361e64864b0617e62bd72bbd97f37f6fd4a90b2a903bd923e78'
+  '993a3096c2b113e6800f2abbd5d4233ebf1a97eef423990d3187d665d3490b92'
+  'da645cd0a1d9eef4e7d6178d75e68c034282664f134301243c6dc7cb822739d4'
+  'd2ae5d71ae0268ceac3afcb89934d8a7b23624f3c46c4fc842677b5b2226e53d'
+)
+
+package() {
+  install -Dm644 "$startdir/../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  local data="$pkgdir/usr/lib/enzimos/recovery-env"
+  install -Dm755 "$srcdir/build-from-system.py" "$data/build-from-system.py"
+  install -Dm755 "$srcdir/recovery-env-publish" "$pkgdir/usr/lib/enzimos/recovery-env-publish"
+  install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+  install -Dm644 "$srcdir/enzimos-recovery-env-publish.service" \
+    "$pkgdir/usr/lib/systemd/system/enzimos-recovery-env-publish.service"
+  ln -s ../enzimos-recovery-env-publish.service \
+    "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/enzimos-recovery-env-publish.service"
+  install -Dm644 "$srcdir/90-enzimos-recovery-env.hook" \
+    "$pkgdir/usr/share/libalpm/hooks/90-enzimos-recovery-env.hook"
+  install -m644 -t "$data" "$srcdir/"{recovery-env-root.sh,recovery-env-prepare,enzimos-recovery-env-root.service,enzimos-recovery-env-prepare.service,enzimos-recovery-env.conf,greetd.toml,greetd.pam,mkinitcpio-recovery-env.conf,terminalrc}
+}
