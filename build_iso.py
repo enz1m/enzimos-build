@@ -83,8 +83,8 @@ INSIDE = Path('/work')
 
 # The runtime layout records the installer revision it was cut from, and the
 # assembler requires it to match the installer package. Raise both together.
-MINIMUM_INSTALLER = '0.2.3-13'
-MINIMUM_LAYOUT = '0.1.0-17'
+MINIMUM_INSTALLER = '0.2.3-14'
+MINIMUM_LAYOUT = '0.1.0-18'
 INSTALLER_RECEIPT = 'usr/share/enzimos/rust-candidates/installer/build.json'
 LAYOUT_REVISIONS = 'usr/share/enzimos-iso/runtime-layout/source-revisions.json'
 
@@ -384,8 +384,8 @@ def enzimos_packages(work, base_url):
             raise SystemExit(f'{name} is not published in {", ".join(ENZIMOS_REPOSITORIES)}')
         chosen[name] = best
     if vercmp(chosen['enzimos-rust-installer'][1]['version'], MINIMUM_INSTALLER) < 0:
-        raise SystemExit('the published installer must leave initramfs generation to its boot stage '
-                         'for the IPTS and NVIDIA package cohorts')
+        raise SystemExit('the published installer must generate an RSA 2048 TPM policy key and leave '
+                         'initramfs generation to its boot stage')
     if vercmp(chosen['enzimos-recovery-env'][1]['version'], '0.1.0-7') < 0:
         raise SystemExit('the published recovery package must generate its image from the system')
     if vercmp(chosen['enzimos-iso-runtime-layout'][1]['version'], MINIMUM_LAYOUT) < 0:
