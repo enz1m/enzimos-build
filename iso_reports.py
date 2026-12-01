@@ -16,7 +16,8 @@ from native_apps_payload import COMPONENTS, REPLACES
 from rust_runtime_payload import COMPONENTS as RUST_COMPONENTS
 
 METADATA = {'.PKGINFO', '.BUILDINFO', '.MTREE'}
-AI_PACKAGES = ('enzimos-inference-service', 'enzimos-ai-gateway', 'enzimos-dictation',
+AI_PACKAGES = ('enzimos-inference-service', 'enzimos-ai-broker', 'enzimos-ai-onnx',
+               'enzimos-ai-gateway', 'enzimos-dictation',
                'enzimos-llama-cpu', 'enzimos-llama-vulkan', 'enzimos-whisper-cpu',
                'enzimos-sherpa-onnx-cpu', 'enzimos-streaming-speech')
 UPDATE_MATERIAL = 'usr/share/enzimos/updates/'

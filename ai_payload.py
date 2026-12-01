@@ -2,7 +2,7 @@
 """Explicit local AI package staging for development installation media."""
 import hashlib,json,shutil,subprocess
 from pathlib import Path
-NAMES={'enzimos-inference-service','enzimos-ai-gateway','enzimos-dictation','enzimos-llama-cpu','enzimos-llama-vulkan','enzimos-whisper-cpu','enzimos-sherpa-onnx-cpu','enzimos-streaming-speech'}
+NAMES={'enzimos-inference-service','enzimos-ai-broker','enzimos-ai-onnx','enzimos-ai-gateway','enzimos-dictation','enzimos-llama-cpu','enzimos-llama-vulkan','enzimos-whisper-cpu','enzimos-sherpa-onnx-cpu','enzimos-streaming-speech'}
 REQUIRED={'enzimos-inference-service','enzimos-ai-gateway','enzimos-llama-cpu'}
 def stage(report_path,media):
     report=json.loads(Path(report_path).read_text());rows=report.get('packages',[])
