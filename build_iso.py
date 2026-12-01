@@ -81,6 +81,14 @@ BUILDER = 'enzimos-builder'
 INSIDE = Path('/work')
 
 
+# The runtime layout records the installer revision it was cut from, and the
+# assembler requires it to match the installer package. Raise both together.
+MINIMUM_INSTALLER = '0.2.3-13'
+MINIMUM_LAYOUT = '0.1.0-17'
+INSTALLER_RECEIPT = 'usr/share/enzimos/rust-candidates/installer/build.json'
+LAYOUT_REVISIONS = 'usr/share/enzimos-iso/runtime-layout/source-revisions.json'
+
+
 def log(message):
     print(f'[build_iso] {message}', flush=True)
 
@@ -375,13 +383,13 @@ def enzimos_packages(work, base_url):
                 continue
             raise SystemExit(f'{name} is not published in {", ".join(ENZIMOS_REPOSITORIES)}')
         chosen[name] = best
-    if vercmp(chosen['enzimos-rust-installer'][1]['version'], '0.2.3-13') < 0:
+    if vercmp(chosen['enzimos-rust-installer'][1]['version'], MINIMUM_INSTALLER) < 0:
         raise SystemExit('the published installer must leave initramfs generation to its boot stage '
                          'for the IPTS and NVIDIA package cohorts')
     if vercmp(chosen['enzimos-recovery-env'][1]['version'], '0.1.0-7') < 0:
         raise SystemExit('the published recovery package must generate its image from the system')
-    if vercmp(chosen['enzimos-iso-runtime-layout'][1]['version'], '0.1.0-11') < 0:
-        raise SystemExit('the published runtime layout must supply the shared-image live overlay')
+    if vercmp(chosen['enzimos-iso-runtime-layout'][1]['version'], MINIMUM_LAYOUT) < 0:
+        raise SystemExit('the published runtime layout must come from the required installer revision')
     if vercmp(chosen['enzimos-desktop-runtime'][1]['version'], '0.1.0-13') < 0:
         raise SystemExit('the published desktop runtime must expose both recovery restore actions')
     files = target / 'packages'
@@ -397,8 +405,23 @@ def enzimos_packages(work, base_url):
             raise SystemExit(f'{path.name} differs from the signed repository database')
         verify_detached(key, ENZIMOS_KEY, path.with_name(path.name + '.sig'), path)
         result[name] = {'path': str(path), **record}
+    require_paired_layout(Path(result['enzimos-rust-installer']['path']),
+                          Path(result['enzimos-iso-runtime-layout']['path']))
     (work / 'enzimos-packages.json').write_text(json.dumps(result, indent=2) + '\n')
     return result
+
+
+def package_member(package, member):
+    return json.loads(run('bsdtar', '-xOf', package, member, capture_output=True).stdout)
+
+
+def require_paired_layout(installer, layout):
+    """Refuse before the long build when the layout was not rebuilt with the installer."""
+    revision = package_member(installer, INSTALLER_RECEIPT)['source_heads']['enzimos-installer']['local']
+    recorded = package_member(layout, LAYOUT_REVISIONS).get('enzimos-installer')
+    if recorded != revision:
+        raise SystemExit(f'{layout.name} records installer {recorded}, but {installer.name} was built from '
+                         f'{revision}; rebuild the runtime layout from that revision and raise MINIMUM_LAYOUT')
 
 
 def bare(relation):
