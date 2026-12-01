@@ -375,8 +375,9 @@ def enzimos_packages(work, base_url):
                 continue
             raise SystemExit(f'{name} is not published in {", ".join(ENZIMOS_REPOSITORIES)}')
         chosen[name] = best
-    if vercmp(chosen['enzimos-rust-installer'][1]['version'], '0.2.3-7') < 0:
-        raise SystemExit('the published installer must support the shared system image')
+    if vercmp(chosen['enzimos-rust-installer'][1]['version'], '0.2.3-13') < 0:
+        raise SystemExit('the published installer must leave initramfs generation to its boot stage '
+                         'for the IPTS and NVIDIA package cohorts')
     if vercmp(chosen['enzimos-recovery-env'][1]['version'], '0.1.0-7') < 0:
         raise SystemExit('the published recovery package must generate its image from the system')
     if vercmp(chosen['enzimos-iso-runtime-layout'][1]['version'], '0.1.0-11') < 0:
