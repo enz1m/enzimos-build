@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Build the independent recovery root from installed package files."""
 from collections import deque
+from hashlib import file_digest, sha256
 from pathlib import Path
+import json
 import os
 import re
 import shutil
@@ -139,7 +141,111 @@ def run(*args):
     subprocess.run(args, check=True)
 
 
-def build(root, output):
+SQUASH = ('-noappend', '-comp', 'zstd', '-b', '1M', '-processors', '4', '-mem', '384M',
+          '-no-progress', '-mkfs-time', '0', '-all-time', '0')
+SQUASH_TOOL = '/usr/bin/mksquashfs'
+
+
+def digest(path):
+    with path.open('rb') as file:
+        return file_digest(file, 'sha256').hexdigest()
+
+
+def build_providers(tool, prefix=()):
+    libraries = subprocess.check_output([*prefix, '/usr/bin/ldd', tool], text=True)
+    providers = {tool}
+    for line in libraries.splitlines():
+        provider = line.strip().split(' => ')[-1].split(' (0x')[0]
+        if provider.startswith('/'):
+            providers.add(provider)
+        elif not provider.startswith('linux-vdso.so.'):
+            raise ValueError(f'unknown build provider for {tool}: {provider}')
+    return subprocess.check_output([*prefix, '/usr/bin/sha256sum', *sorted(providers)], text=True)
+
+
+def squash_key(root, excludes, providers):
+    key = sha256()
+    inodes = {}
+
+    def add(row):
+        key.update(json.dumps(row, separators=(',', ':'), ensure_ascii=True).encode())
+        key.update(b'\n')
+
+    def visit(path):
+        relative = path.relative_to(root)
+        info = path.lstat()
+        attrs = [(name, os.getxattr(path, name, follow_symlinks=False).hex())
+                 for name in sorted(os.listxattr(path, follow_symlinks=False))]
+        payload = None
+        if stat.S_ISREG(info.st_mode):
+            if info.st_nlink > 1:
+                identity = (info.st_dev, info.st_ino)
+                first = inodes.setdefault(identity, str(relative))
+            else:
+                first = str(relative)
+            payload = ('content', digest(path)) if first == str(relative) else ('hardlink', first)
+        elif stat.S_ISLNK(info.st_mode):
+            payload = os.readlink(path)
+        elif stat.S_ISCHR(info.st_mode) or stat.S_ISBLK(info.st_mode):
+            payload = info.st_rdev
+        add((str(relative), info.st_mode, info.st_uid, info.st_gid, attrs, payload))
+        if stat.S_ISDIR(info.st_mode):
+            for entry in sorted(path.iterdir()):
+                if relative.parts or entry.name not in excludes:
+                    visit(entry)
+
+    add((1, SQUASH, excludes, providers))
+    visit(root)
+    return key.hexdigest()
+
+
+def cached_squash(root, output, published, previous, providers, excludes=()):
+    key = squash_key(root, excludes, providers)
+    try:
+        if previous.get('key') == key and previous.get('sha256') == digest(published):
+            print(f'Recovery image cache hit for {output.name}', flush=True)
+            return previous
+    except OSError:
+        pass
+    print(f'Building recovery image {output.name}', flush=True)
+    exclude_args = ('-e', *excludes) if excludes else ()
+    run(SQUASH_TOOL, root, output, *SQUASH, *exclude_args)
+    return {'key': key, 'sha256': digest(output)}
+
+
+
+def build_initrd(root, output, published, previous, kernel):
+    cache = Path('/run/enzimos-recovery-compression')
+    scratch = root / cache.relative_to('/')
+    scratch.mkdir(mode=0o700)
+    try:
+        # mkinitcpio still selects the files and emits its uncompressed early archive.
+        helper = scratch/'compress'
+        shutil.copyfile(DATA/'recovery-initrd-compress', helper)
+        helper.chmod(0o700)
+        provider = build_providers('/usr/bin/zstd', ('chroot', root))
+        (scratch/'providers').write_text(provider)
+        try:
+            payload = previous.get('payload_bytes')
+            if (type(payload) is int and 0 < payload <= published.stat().st_size
+                    and isinstance(previous.get('key'), str)
+                    and previous.get('sha256') == digest(published)):
+                with published.open('rb') as image, (scratch/'previous-payload').open('wb') as tail:
+                    image.seek(-payload, os.SEEK_END)
+                    shutil.copyfileobj(image, tail, 1024 * 1024)
+                (scratch/'previous-key').write_text(previous['key'] + '\n')
+        except OSError:
+            pass
+        run('chroot', root, 'mkinitcpio', '-k', kernel, '-c', '/etc/mkinitcpio-recovery-env.conf',
+            '-z', cache/'compress', '-g', '/boot/initrd.img')
+        (root/'boot/initrd.img').rename(output)
+        return {'key': (scratch/'key').read_text().strip(),
+                'payload_bytes': int((scratch/'size').read_text()), 'sha256': digest(output)}
+    finally:
+        shutil.rmtree(scratch)
+
+
+def build(root, output, published, receipt):
     root.mkdir(mode=0o755)
     for member in recovery_members():
         # Kernel-owned module links may be dangling until DKMS installs headers.
@@ -199,20 +305,30 @@ def build(root, output):
     kernel, = kernels
     shutil.copy2(kernel/'vmlinuz', output/'vmlinuz')
     run('depmod', '-b', root, kernel.name)
+    try:
+        previous = json.loads(receipt.read_text())
+        if not isinstance(previous, dict):
+            previous = {}
+    except (OSError, ValueError):
+        previous = {}
+    previous_initrd = previous.get('initrd.img')
     run('mount', '--bind', '/dev', root/'dev')
     try:
         run('mount', '--bind', '/proc', root/'proc')
-        run('chroot', root, 'mkinitcpio', '-k', kernel.name, '-c', '/etc/mkinitcpio-recovery-env.conf',
-            '-g', '/boot/initrd.img')
-        (root/'boot/initrd.img').rename(output/'initrd.img')
+        initrd = build_initrd(root, output/'initrd.img', published/'initrd.img',
+                              previous_initrd if isinstance(previous_initrd, dict) else {}, kernel.name)
     finally:
         if os.path.ismount(root/'proc'):
             run('umount', root/'proc')
         run('umount', root/'dev')
-    squash = ('-noappend', '-comp', 'zstd', '-b', '1M', '-processors', '4', '-mem', '384M', '-no-progress')
-    run('mksquashfs', root/'usr', output/'usr.sfs', *squash)
-    run('mksquashfs', root, output/'base.sfs', *squash, '-e', 'usr')
+    providers = build_providers(SQUASH_TOOL)
+    images = {'initrd.img': initrd}
+    for name, source, excludes in [('usr.sfs', root/'usr', ()), ('base.sfs', root, ('usr',))]:
+        record = previous.get(name)
+        images[name] = cached_squash(source, output/name, published/name,
+                                     record if isinstance(record, dict) else {}, providers, excludes)
+    (output/'artifacts.json').write_text(json.dumps(images, sort_keys=True) + '\n')
 
 
 if __name__ == '__main__':
-    build(Path(sys.argv[1]), Path(sys.argv[2]))
+    build(*map(Path, sys.argv[1:]))

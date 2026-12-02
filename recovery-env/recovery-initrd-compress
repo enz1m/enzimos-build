@@ -1,0 +1,20 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+
+cache=/run/enzimos-recovery-compression
+input=$cache/initramfs.cpio
+cat > "$input"
+digest=$(sha256sum "$input")
+key=$( { cat "$cache/providers"; printf '%s\0' "$@" "${digest%% *}"; } | sha256sum )
+key=${key%% *}
+if [[ -f $cache/previous-key && -f $cache/previous-payload &&
+      $(< "$cache/previous-key") == "$key" ]]; then
+    cat "$cache/previous-payload"
+    stat -c '%s' "$cache/previous-payload" > "$cache/size"
+    printf 'Recovery initramfs compression cache hit\n' >&2
+else
+    /usr/bin/zstd "$@" < "$input" | tee "$cache/payload"
+    stat -c '%s' "$cache/payload" > "$cache/size"
+fi
+printf '%s\n' "$key" > "$cache/key"

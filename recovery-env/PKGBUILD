@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-recovery-env
 pkgver=0.1.0
-pkgrel=13
+pkgrel=14
 pkgdesc='Build and publish the independent enzimOS recovery system'
 arch=('x86_64')
 license=('MIT')
@@ -12,12 +12,12 @@ source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
         'recovery-env-prepare' 'enzimos-recovery-env-root.service'
         'enzimos-recovery-env-prepare.service' 'enzimos-recovery-env-publish.service'
         '90-enzimos-recovery-env.hook' 'enzimos-recovery-env.conf'
-        'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc')
+        'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc' 'recovery-initrd-compress')
 sha256sums=(
-  '92d1b82845cfbce8beb4b047e6ce32e7debb73fce6e75b6f1fa97dbf957a0f65'
-  'f21bb0eb88e8c4ed0b0a123fc28f0dc10dd589daa5cbaeff2e43fdea2f609007'
-  '2f76ecb8b691f09206675483d838f54e341d45927d78671e2ece1ed831730ef4'
-  '86b7b325d0b137e7b19b40098f66405ca19e1e34378172c6139e1777beac474d'
+  '3e832e9108a9a30422cb1d05f9db62126ca7ea7b40e4a1dc9182608b20f30bbf'
+  'a1f718a84bfc229af47050f0c2324940f58bb5992313cbed8c0c7097409d6810'
+  '038194f686dac012fd22eeac60356e394ca5da1ada1997b1e90646c9e0c64447'
+  'db0ff8c56467270a86b21ae1fc1ed1443447bef655b050403244d0bceea03a29'
   '16665bb087d1c6089d855700f097dbe97bba0c4e41f8125ef058708cf6a7fba9'
   '8d19461c2393ec6fabe833a4c9022756bdec4e79233fb922188d791d70124dda'
   'e5b1d96b5d79b7292ac43b7bc3631f4f6b87d1ac34db654621f0ce9515970d8c'
@@ -27,12 +27,14 @@ sha256sums=(
   '993a3096c2b113e6800f2abbd5d4233ebf1a97eef423990d3187d665d3490b92'
   'da645cd0a1d9eef4e7d6178d75e68c034282664f134301243c6dc7cb822739d4'
   'd2ae5d71ae0268ceac3afcb89934d8a7b23624f3c46c4fc842677b5b2226e53d'
+  'd6482bfd07b52121459bbefdd21a20cb4e7f991a9ec601f7485d2ed0fc518c58'
 )
 
 package() {
   install -Dm644 "$startdir/../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   local data="$pkgdir/usr/lib/enzimos/recovery-env"
   install -Dm755 "$srcdir/build-from-system.py" "$data/build-from-system.py"
+  install -Dm755 "$srcdir/recovery-initrd-compress" "$data/recovery-initrd-compress"
   install -Dm755 "$srcdir/recovery-env-publish" "$pkgdir/usr/lib/enzimos/recovery-env-publish"
   install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
   install -Dm644 "$srcdir/enzimos-recovery-env-publish.service" \

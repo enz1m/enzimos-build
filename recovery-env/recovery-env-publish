@@ -32,36 +32,38 @@ images=(vmlinuz initrd.img base.sfs usr.sfs)
 publish_entry() {
     if [[ -e $secure ]]; then
         /usr/lib/enzimos-native/enzimos-policy secure-boot recovery-entries
-    elif [[ ! -f $entry ]]; then
+    elif ! cmp -s "$data/enzimos-recovery-env.conf" "$entry"; then
         cp "$data/enzimos-recovery-env.conf" "$entry.new"
         mv -f "$entry.new" "$entry"
     fi
 }
-if [[ -f $state/inventory && $(<"$state/inventory") == "$inventory" && -f $state/images ]] &&
-   (cd "$dst" && sha256sum --check --status "$state/images"); then
-    publish_entry
-    exit
-fi
-
 work=$(mktemp -d "$state/build.XXXXXXXX")
 cleanup() {
     [[ $work == "$state"/build.* ]] && find "$work" -xdev -depth -delete
 }
 trap cleanup EXIT
 mkdir -p "$work/images" "$dst"
-unshare --mount --propagation private "$data/build-from-system.py" "$work/root" "$work/images"
+unshare --mount --propagation private env -i PATH=/usr/bin LANG=C.UTF-8 TZ=UTC \
+    "$data/build-from-system.py" "$work/root" "$work/images" "$dst" "$state/artifacts.json"
 current=$(pacman -Q | sha256sum)
 [[ ${current%% *} == "$inventory" && ! -e /var/lib/pacman/db.lck ]]
-(cd "$work/images" && sha256sum "${images[@]}") >"$work/images.sha256"
+changed=()
 for name in "${images[@]}"; do
-    cp "$work/images/$name" "$dst/.$name.new"
+    if [[ -f $work/images/$name ]] && ! cmp -s "$work/images/$name" "$dst/$name"; then
+        cp "$work/images/$name" "$dst/.$name.new"
+        changed+=("$name")
+    fi
 done
-sync -f "$dst"
-for name in "${images[@]}"; do
-    mv -f "$dst/.$name.new" "$dst/$name"
-done
-sync -f "$dst"
+if (( ${#changed[@]} )); then
+    sync -f "$dst"
+    for name in "${changed[@]}"; do
+        mv -f "$dst/.$name.new" "$dst/$name"
+    done
+    sync -f "$dst"
+fi
 publish_entry
-mv -f "$work/images.sha256" "$state/images"
-printf '%s\n' "$inventory" >"$work/inventory"
-mv -f "$work/inventory" "$state/inventory"
+if ! cmp -s "$work/images/artifacts.json" "$state/artifacts.json"; then
+    sync "$work/images/artifacts.json"
+    mv -f "$work/images/artifacts.json" "$state/artifacts.json"
+    sync "$state"
+fi

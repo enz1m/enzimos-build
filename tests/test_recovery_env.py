@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 import os
+import runpy
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -40,6 +42,55 @@ class RecoveryEnvironmentSources(unittest.TestCase):
                        'sha256sum "$device"', 'mount -t squashfs -o ro "$device"'):
             self.assertIn(marker, script)
         self.assertNotIn('ro,loop', script)
+
+
+    def test_squashfs_key_tracks_contents_metadata_and_build_provider(self):
+        env = runpy.run_path(str(recovery_env.LOCAL_ENV/'build-from-system.py'))
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root/'usr').mkdir()
+            (root/'usr/lib').write_text('inside')
+            config = root/'config'
+            config.write_text('config')
+            (root/'link').symlink_to('config')
+            providers = [('/usr/bin/mksquashfs', 'a'*64)]
+            def key():
+                return env['squash_key'](root, ('usr',), providers)
+
+            original = key()
+            (root/'usr/lib').write_text('excluded')
+            os.utime(config, (1, 1))
+            self.assertEqual(key(), original)
+            config.write_text('changed')
+            self.assertNotEqual(key(), original)
+            config.write_text('config')
+            initial_mode = config.stat().st_mode & 0o777
+            config.chmod(initial_mode ^ 0o100)
+            self.assertNotEqual(key(), original)
+            config.chmod(initial_mode)
+            os.setxattr(config, 'user.recovery-test', b'changed')
+            self.assertNotEqual(key(), original)
+            os.removexattr(config, 'user.recovery-test')
+            providers[0] = ('/usr/bin/mksquashfs', 'b'*64)
+            self.assertNotEqual(key(), original)
+
+    def test_squashfs_cache_checks_the_published_bytes(self):
+        env = runpy.run_path(str(recovery_env.LOCAL_ENV/'build-from-system.py'))
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)/'root'
+            root.mkdir()
+            (root/'config').write_text('config')
+            output = root.parent/'new.sfs'
+            published = root.parent/'published.sfs'
+            published.write_bytes(b'known image')
+            previous = {'key': env['squash_key'](root, (), []), 'sha256': env['digest'](published)}
+            squash = env['cached_squash']
+            self.assertEqual(squash(root, output, published, previous, []), previous)
+            self.assertFalse(output.exists())
+            published.write_bytes(b'bad image')
+            self.assertNotEqual(squash(root, output, published, previous, [])['sha256'],
+                                previous['sha256'])
+            self.assertTrue(output.exists())
 
 
 if __name__ == '__main__':
