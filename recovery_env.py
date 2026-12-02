@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build independent graphical recovery from an ESP kernel, initramfs and root images."""
+"""Build the on-disk recovery environment (D-031): a kernel, a small initramfs,
+base.sfs and usr.sfs. It boots from the ESP into a RAM root, independent of
+the installed root, and runs the recovery screen with its own copies of the
+recovery tools, restic, networking, storage and crypto."""
 import argparse
 import hashlib
 import json

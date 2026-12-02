@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Install or boot an enzimOS ISO against a disposable QEMU disk.
+"""Install the enzimOS development ISO onto a blank private virtual disk, then boot it.
 
-Unattended runs use fixture answers and require the expected success and
-shutdown markers. VNC runs allow attended checks through a private socket.
-Networking is disabled by default. Isolated Ethernet and outbound NAT are
-explicit, separate options.
-"""
+install: the ISO boots as a CD (UEFI OVMF or BIOS SeaBIOS) with a TEST answer CD
+(label ENZIMOS_ANSWERS) and one blank 64 GiB qcow2 target by default; the unattended installer must
+print ENZIMOS_INSTALL_PASS and power off. boot: the installed disk alone boots (UEFI
+with the install run's firmware variables, or BIOS), the LUKS prompt is answered with the
+public test passphrase on the serial console, and the test first-boot check must print
+ENZIMOS_FIRSTBOOT_PASS. boot --vnc SECONDS: a human review boot (e.g. the installer UI
+preview) with a VNC display on the private unix socket /work/vnc.sock, held until the time is
+up or the guest powers off; its result is REVIEW-ENDED, never a qualification. Default lab limits: 1 vCPU, 2 GiB (explicit multi-session qualification may use 4 GiB), networking disabled by default, KVM when
+available, nice19/idle I/O, one at a time. --network adds isolated user-mode Ethernet
+with DHCP, no external gateway and no host forwarding. --internet explicitly
+allows outbound user-mode NAT for attended boot fixtures (--network and --vnc),
+with no inbound forwarding. Never a host block device."""
 import argparse
 from datetime import datetime, timezone
 import json

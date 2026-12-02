@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Run lab disks with bounded copy-on-write and hash-bound parent images."""
+"""Bounded copy-on-write lab disks with an explicit, hash-bound read-only ancestry.
+
+Unlike the older self-contained-image runner, this runner permits ONLY recorded
+private parents at fixed sandbox names. No arbitrary backing paths or host devices.
+"""
 import argparse
 from datetime import datetime,timezone
 import fcntl

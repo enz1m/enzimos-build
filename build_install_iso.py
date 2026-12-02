@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Assemble a hybrid development ISO from verified package and live runtime inputs."""
+"""Build the enzimOS development install ISO (hybrid BIOS/UEFI, Limine) from verified inputs.
+
+Contents: the reviewed quorum-verified package cohort with detached signatures, the approved
+public-key cache, the native-policy package (signed on the target machine at install time
+with a key generated there; no enzimOS signing key exists yet), a live installer initramfs
+built with the verified toolroot's mkinitcpio, and Limine BIOS/UEFI boot files. Unprivileged,
+sandboxed, no network, no host package or key changes. A development artifact: NOT a release.
+"""
 import argparse
 from datetime import datetime, timezone
 import json

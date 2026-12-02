@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build the copy-only policy package without network access."""
+"""Build only our original copy-only policy recipe in a network-disabled sandbox."""
 import argparse
 import hashlib
 import io

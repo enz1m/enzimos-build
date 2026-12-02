@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Plan, download and verify packages for the headless Flatpak backup fixture."""
+"""Plan/acquire/authenticate one dated headless Flatpak backup experiment closure."""
 import argparse
 import json
 import os
