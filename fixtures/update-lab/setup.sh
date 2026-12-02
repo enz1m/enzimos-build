@@ -54,7 +54,6 @@ sed -i 's/^default_entry: .*/default_entry: 1/' /target/boot/limine/limine.conf
 cryptsetup luksHeaderBackup "$crypt" --header-backup-file /run/lab-header.backup
 sha256sum /run/lab-header.backup | cut -d' ' -f1 > /target/var/lib/enzimos-update-lab/header.sha256
 rm /run/lab-header.backup
-# The running-system transaction can take longer than the earlier diagnostic unit.
 mkdir -p /target/etc/systemd/system/enzimos-root-smoke.service.d
 printf '[Service]\nTimeoutStartSec=25min\n' > /target/etc/systemd/system/enzimos-root-smoke.service.d/timeout.conf
 sync

@@ -19,7 +19,7 @@ from signed_bootstrap import FREE_FLOOR, new_output
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures/encrypted-lab'
 SOURCE_HASH = '9d3dc2c5004b3992fb08b948ef6b6dc70d34555a745152c65eefd5c693646c56'
-# PUBLIC TEST DATA, not user credentials or suitable passwords for real storage.
+# Synthetic credentials for disposable guest storage.
 PRIMARY = 'ENZIMOS-PUBLIC-DISPOSABLE-PRIMARY-ONLY'
 RECOVERY = 'ENZIMOS-PUBLIC-DISPOSABLE-RECOVERY-ONLY'
 WRONG = 'ENZIMOS-INTENTIONALLY-WRONG'

@@ -52,8 +52,7 @@ KEYRING_FILES = {'usr/lib/security/pam_oo7.so': 0o755,
                  'usr/share/dbus-1/session.d/enzimos-no-gcr-prompter.conf': 0o644,
                  'usr/local/share/dbus-1/services/org.gnome.keyring.SystemPrompter.service': 0o644,
                  'usr/local/share/dbus-1/services/org.gnome.keyring.PrivatePrompter.service': 0o644}
-# oo7 built without the enzUI patch falls back to the GNOME prompter, and its
-# PAM module no longer starts the daemon, which leaves the login keyring locked.
+# oo7 needs the enzUI patch for login keyring unlock and native prompts.
 KEYRING_MARKERS = {'usr/bin/oo7-daemon': b'dev.enzui.SecretPrompter1',
                    'usr/lib/security/pam_oo7.so': b'oo7-daemon.service'}
 PORTAL_FILES = {'usr/bin/hyprland-share-picker': 0o755,

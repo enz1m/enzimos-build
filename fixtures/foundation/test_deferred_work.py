@@ -100,7 +100,6 @@ def resumed(check):
     check(deferred.markers()=={},'completed owed runs left markers')
     attempts=backup_attempts.records();points=sorted(row['id'] for row in backup.snapshots(config))
     check(len(attempts)==1 and all(row['state']=='completed' for row in attempts.values()) and len(set(points)-set(saved['points']))==1,'owed backup did not complete exactly once')
-    # A second check this boot has nothing owed.
     check(deferred.resume()['started']==[],'resume repeated completed work')
     # Explicit clear removes an owed run without starting anything; revoked opt-in voids backup.
     deferred.record('scrub');check(deferred.clear('scrub') and deferred.markers()=={},'explicit owed-run clear')

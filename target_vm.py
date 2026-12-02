@@ -45,8 +45,7 @@ def judge(log, code, phase, uname=None):
 
 
 def kvm_available():
-    """User-approved 2026-09-27: KVM acceleration when /dev/kvm is usable (nested KVM on this
-    host); same 1 vCPU/2 GiB/prlimit/nice/idle-I/O/one-at-a-time limits. TCG otherwise."""
+    """Check whether the calling account can open the KVM device."""
     import os,stat as st
     try:info=os.stat('/dev/kvm')
     except OSError:return False

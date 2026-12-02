@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Bounded copy-on-write lab disks with an explicit, hash-bound read-only ancestry.
-
-Unlike the older self-contained-image runner, this runner permits ONLY recorded
-private parents at fixed sandbox names. No arbitrary backing paths or host devices.
-"""
+"""Run lab disks with bounded copy-on-write and hash-bound parent images."""
 import argparse
 from datetime import datetime,timezone
 import fcntl
@@ -81,7 +77,7 @@ def inspect(out,rows,include_leaf=True):
 
 
 def clone_file(source,destination):
-    # Reflink MUST succeed. There is no unbudgeted full-copy fallback.
+    # Require a reflink to keep the clone within the space budget.
     with Path(source).open('rb') as src,Path(destination).open('xb') as dst:
         fcntl.ioctl(dst.fileno(),0x40049409,src.fileno())  # Linux FICLONE
 
@@ -165,13 +161,11 @@ def run(inputs_path,case,output,previous,mode='uefi',previous_inputs=None):
             if not cut or not response.sent or process.returncode!=0 or 'reboot: Power down' in text:raise Invalid('not the requested controlled interruption')
             r['guest_result']={'case':case,'status':'PASS-controlled-cut','physical_power_loss':False}
         elif case=='recovery-run-boot':
-            # The packaged recovery-run PID1 reports on the console and powers off.
             lines=[line for line in text.splitlines() if line.startswith('ENZIMOS_RECOVERY_RUN_RESULT=')]
             if process.returncode!=0 or len(lines)!=1 or not response.sent or 'reboot: Power down' not in text:raise Invalid('recovery run boot did not finish')
             r['guest_result']=json.loads(lines[0].split('=',1)[1])
             if r['guest_result'].get('status')!='PASS' or r['guest_result'].get('case')!='recovery-run-boot':raise Invalid('recovery run boot failed')
         elif case=='coordinator-boot':
-            # The loader-started coordinator reports on the console and powers off.
             lines=[line for line in text.splitlines() if line.startswith('ENZIMOS_COORDINATOR_RESULT=')]
             if process.returncode!=0 or len(lines)!=1 or not response.sent or 'reboot: Power down' not in text:raise Invalid('coordinator boot did not finish')
             r['guest_result']=json.loads(lines[0].split('=',1)[1])

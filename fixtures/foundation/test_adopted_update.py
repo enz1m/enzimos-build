@@ -52,10 +52,7 @@ def lab_repository(check,payload):
 
 
 def drop_lab_recovery(check):
-    """LAB-ONLY cleanup, not product state: the disposable disk image carries a legacy lab
-    recovery image (/boot/enzimos-recovery, ~133 MiB) outside every publisher record. The
-    512 MiB lab ESP cannot also hold an update's staged boot files, so remove it and its two
-    lab loader entries (BIOS default preserved by title) before the update."""
+    """Free space on the fixture ESP while preserving its BIOS default by title."""
     import re
     folder=Path('/boot/enzimos-recovery')
     if not folder.is_dir():return False

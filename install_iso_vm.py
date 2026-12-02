@@ -1,19 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Install the enzimOS development ISO onto a blank private virtual disk, then boot it.
+"""Install or boot an enzimOS ISO against a disposable QEMU disk.
 
-install: the ISO boots as a CD (UEFI OVMF or BIOS SeaBIOS) with a TEST answer CD
-(label ENZIMOS_ANSWERS) and one blank 64 GiB qcow2 target by default; the unattended installer must
-print ENZIMOS_INSTALL_PASS and power off. boot: the installed disk alone boots (UEFI
-with the install run's firmware variables, or BIOS), the LUKS prompt is answered with the
-public test passphrase on the serial console, and the test first-boot check must print
-ENZIMOS_FIRSTBOOT_PASS. boot --vnc SECONDS: a human review boot (e.g. the installer UI
-preview) with a VNC display on the private unix socket /work/vnc.sock, held until the time is
-up or the guest powers off; its result is REVIEW-ENDED, never a qualification. Default lab limits: 1 vCPU, 2 GiB (explicit multi-session qualification may use 4 GiB), networking disabled by default, KVM when
-available, nice19/idle I/O, one at a time. --network adds isolated user-mode Ethernet
-with DHCP, no external gateway and no host forwarding. --internet explicitly
-allows outbound user-mode NAT for attended boot fixtures (--network and --vnc),
-with no inbound forwarding. Never a host block device."""
+Unattended runs use fixture answers and require the expected success and
+shutdown markers. VNC runs allow attended checks through a private socket.
+Networking is disabled by default. Isolated Ethernet and outbound NAT are
+explicit, separate options.
+"""
 import argparse
 from datetime import datetime, timezone
 import json
@@ -254,8 +247,7 @@ def qemu(out, mode, iso=None, payload=False, answers=True, media='cd', desktop=F
     cpu = cpu_seconds or (3000 if not vnc else 12*3600+600)
     # A scratch disk is a 64 GiB image the guest may fill (backup tests).
     fsize = max(DISK, 64*1024**3+1024**3) if scratch_disk else DISK
-    # Each QEMU I/O worker thread would get its own 64 MiB malloc arena; under the 6 GiB
-    # address-space cap that exhausts thread creation (EAGAIN) on the larger live medium.
+    # Limit allocator arenas so QEMU I/O workers fit under the address-space cap.
     argv += ['--setenv', 'MALLOC_ARENA_MAX', '2']
     # OVMF stalls with virtio-vga and -display none. Keep a private Unix VNC
     # backend even unattended; no viewer, TCP listener or extra QMP owner is needed.
@@ -448,7 +440,6 @@ def run(phase, mode, output, iso=None, answers=None, previous=None, payload=None
                     break
                 if vnc and time.monotonic() > deadline:break
                 if vnc and phase == 'install' and not hold and 'ENZIMOS_INSTALL_PASS' in read_log(output/'serial.log'):
-                    # The graphical installer has finished (disk synced and unmounted); stop here.
                     time.sleep(5);process.terminate();process.wait(timeout=30);break
                 if time.monotonic() > deadline or (output/'serial.log').stat().st_size > MAX_LOG:raise Invalid('VM time/log bound reached')
                 if shutil.disk_usage(output).free < FREE_FLOOR:raise Invalid('free-space floor reached; stopping VM')

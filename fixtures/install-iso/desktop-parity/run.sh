@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-# TEST ONLY: disposable installed guest, public fixture account; powers off.
+# Run only in a disposable installed guest.
 set -uo pipefail
 python -B /run/enzimos-testpayload/prepare_usb.py || exit 1
 python -B /run/enzimos-testpayload/check.py; status=$?

@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build the on-disk recovery environment (D-031): a kernel, a small initramfs,
-base.sfs and usr.sfs. It boots from the ESP into a RAM root, independent of
-the installed root, and runs the recovery screen with its own copies of the
-recovery tools, restic, networking, storage and crypto."""
+"""Build independent graphical recovery from an ESP kernel, initramfs and root images."""
 import argparse
 import hashlib
 import json
@@ -19,9 +16,7 @@ from contract import Invalid
 from signed_bootstrap import FREE_FLOOR, new_output
 
 RECOVERY_UI = Path(__file__).resolve().parents[1]/'enzimos-recovery-ui'
-# Boot-security scripts kept with this builder; they replace the recovery UI's copies.
 LOCAL_ENV = Path(__file__).resolve().parent/'recovery-env'
-# What the environment needs; their dependencies come along.
 ROOTS = [
     'base', 'linux', 'mkinitcpio', 'plymouth', 'greetd', 'sudo', 'pam', 'shadow',
     'networkmanager', 'iproute2', 'iputils', 'openssh', 'cifs-utils',
@@ -236,7 +231,6 @@ done < /work/packages.txt
         dest.chmod(mode)
     shutil.copyfile(RECOVERY_UI/'data/hyprland.lua', root/'usr/share/enzimos-recovery/hyprland.lua')
     if recovery_build:
-        # A newer recovery screen and backup tool than the desktop stage's.
         built = Path(recovery_build).resolve(strict=True)
         for name, rel in (('enzimos-recovery', 'usr/bin/enzimos-recovery'),
                           ('enzimos-recovery-backup', 'usr/lib/enzimos-recovery/enzimos-recovery-backup')):

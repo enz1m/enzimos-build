@@ -1,13 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Directory tree restore through the backend with real polkit (payload-script).
-
-A tiny lab point (exact whole-system scope/tag/host, NOT a full-system backup) holds a small
-directory tree from enzimos-admin's home (nested dirs, files, a relative symlink) and a
-second directory containing a FIFO. Through the API: planning the FIFO tree refuses before
-any job exists; the good tree is exported (schema24) as a bounded tar in private staging,
-granted (schema20) and delivered (schema21) as ONE new private file. The delivered archive
-is parsed, never extracted into the home; historical modes stay data. Restart dedup."""
+"""Check bounded archive delivery and refusal of FIFO content through the backend."""
 import hashlib
 import io
 import json

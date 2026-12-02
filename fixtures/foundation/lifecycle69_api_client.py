@@ -1,7 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Real native69/backend15 root-retirement API client: prepare, coordinator stage and finish
-with fresh polkit authorization per call; no root/password material."""
+"""Exercise authenticated root retirement from preparation through completion."""
 import json
 import os
 from pathlib import Path

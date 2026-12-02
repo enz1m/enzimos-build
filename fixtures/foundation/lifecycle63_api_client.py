@@ -1,7 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Real native63/backend13 lifecycle API client: boot retirement and compromise-rotation
-review/advance with fresh polkit authorization per call; no root/password material."""
+"""Exercise boot retirement and compromise rotation with fresh authorization per call."""
 import json
 import os
 from pathlib import Path

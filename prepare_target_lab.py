@@ -22,7 +22,7 @@ PACMAN_CONFIG = '[options]\nArchitecture = x86_64\nSigLevel = Required TrustedOn
 
 
 def public_cache(output, keyring, packages, records):
-    """Compile ONLY previously quorum-approved signers into a fixed-snapshot cache."""
+    """Compile quorum-approved signers into a fixed-snapshot cache."""
     output.mkdir(mode=0o700)
     (output / 'public').mkdir(mode=0o700)
     representatives = {}

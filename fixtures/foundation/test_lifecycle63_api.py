@@ -106,7 +106,7 @@ def qualify(check,payload):
         native.run(['systemctl','restart',UNIT]);completed=authenticated('completed')
         check(all(native.sha(Path(p))==v for p,v in saved.items()),'restart changed ledger records')
         check(native.output(['pacman','-Q'])==inventory and native.authority_identity()==authority,'lifecycle63 API changed packages/authority')
-        # Regression: a real backend ledger must not break the reference observation.
+        # The backend ledger must coexist with reference observation.
         report=boot_inventory.collect();check(not report['complete'] and not report['execution_available'],'observation claimed retirement authority')
         check(any(item.startswith('backend-operation-retirement-not-qualified:') for item in report['blockers']),'backend ledger not observed')
         return {'real_active_admin_authorization':True,'ordinary_inactive_denied':True,'auth_cancel_no_job':True,'draft_cancellations':True,

@@ -61,7 +61,7 @@ if (( phase == 3 )); then
     btrfs subvolume snapshot -r / /run/lab-top/lab-pre-update
     printf 'newer-home-preserved\n' > /home/enzimos-lab-home-marker
     printf 'synthetic-bad-generation\n' > /etc/enzimos-lab-generation
-    # NOT an actual package update: deliberately make only this named root unbootable.
+    # Invalidate only the selected disposable root to exercise recovery.
     mv /usr/lib/systemd/systemd /usr/lib/systemd/systemd.lab-broken
     printf '0\n' > /run/lab-top/lab-recovery-state
     printf 'default recovery.conf\ntimeout 0\neditor no\n' > /boot/loader/loader.conf

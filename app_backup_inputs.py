@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Plan/acquire/authenticate one dated headless Flatpak backup experiment closure."""
+"""Plan, download and verify packages for the headless Flatpak backup fixture."""
 import argparse
 import json
 import os
@@ -29,7 +29,7 @@ def prepare(output, *, baseline, toolroot, trust, reuse=()):
     out = new_output(output)
     seed['purpose']='headless-app-backup-qualification-not-product-payload';seed['requested_packages']=sorted(FOUNDATION|{'flatpak'})
     (out/'seed.json').write_text(json.dumps(seed,indent=2)+'\n')
-    # Existing read-only sanitized toolroot and exact dated database bytes only.
+    # Admit only a sanitized read-only toolroot and the declared snapshot databases.
     plan=resolve(toolroot,out/'seed.json',old/'resolution/db/sync',out/'resolution')
     (out/'plan.json').write_text(json.dumps(plan,indent=2)+'\n')
     cache=out/'packages';cache.mkdir();missing=[]

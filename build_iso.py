@@ -38,7 +38,7 @@ import urllib.request
 HERE = Path(__file__).resolve().parent
 ARCH_MIRROR = 'https://geo.mirror.pkgbuild.com'
 BOOTSTRAP = 'iso/latest/archlinux-bootstrap-x86_64.tar.zst'
-# Arch Linux release signing key (Pierre Schmitz), fetched over WKD.
+# Arch Linux release signing key, fetched over WKD.
 RELEASE_KEY = '3E80CA1A8B89F69CBA57D98A76A5EF9054449A5C'
 RELEASE_KEY_URL = ('https://openpgpkey.archlinux.org/.well-known/openpgpkey/archlinux.org/'
                    'hu/9hy3wi4ewwiicomnjmhewifn6d1gi87i?l=pierre')
@@ -81,8 +81,7 @@ BUILDER = 'enzimos-builder'
 INSIDE = Path('/work')
 
 
-# The runtime layout records the installer revision it was cut from, and the
-# assembler requires it to match the installer package. Raise both together.
+# Raise both minimums together. The layout must identify the installer revision.
 MINIMUM_INSTALLER = '0.2.3-14'
 MINIMUM_LAYOUT = '0.1.0-18'
 INSTALLER_RECEIPT = 'usr/share/enzimos/rust-candidates/installer/build.json'
@@ -145,7 +144,6 @@ def verify_detached(public_key, fingerprint, signature, data, gpg='gpg'):
             raise RuntimeError(f'{data} has no valid signature from {fingerprint}')
 
 
-# --- Host stage: Arch build root ---------------------------------------------------------------
 
 libc = ctypes.CDLL(None, use_errno=True)
 
@@ -167,8 +165,7 @@ def enter_root(root, work, source, signing_inputs):
         raise OSError(ctypes.get_errno(), 'unshare(CLONE_NEWNS)')
     mount(None, '/', flags=MS_REC | MS_PRIVATE)
     mount(root, root, flags=MS_BIND | MS_REC)
-    # Containers may refuse a new proc mount without a PID namespace; the
-    # host's /proc (with its masked paths) serves the build equally well.
+    # Reuse the host proc mount when a container refuses a new one without a PID namespace.
     mount('/proc', root / 'proc', flags=MS_BIND | MS_REC)
     mount('/sys', root / 'sys', flags=MS_BIND | MS_REC)
     mount('/dev', root / 'dev', flags=MS_BIND | MS_REC)
@@ -279,7 +276,6 @@ def host(args):
     shutil.copyfile(iso, final)
     (output / (iso.name + '.sha256')).write_text(f"{result['iso_sha256']}  {iso.name}\n")
     shutil.copyfile(work / 'result.json', output / (iso.name.removesuffix('.iso') + '.json'))
-    # The assembler's report, which install_iso_vm.py reads beside the ISO.
     shutil.copyfile(iso.with_name('build.json'), output / 'build.json')
     owner = os.environ.get('SUDO_UID'), os.environ.get('SUDO_GID')
     if all(owner):
@@ -290,7 +286,6 @@ def host(args):
     log(f"SHA-256: {result['iso_sha256']}")
 
 
-# Runs as root inside the build root: tools, then the Python build stages.
 BOOTSTRAP_SCRIPT = r'''
 set -euo pipefail
 options=$1
@@ -337,7 +332,6 @@ exec /usr/bin/python3 -I /opt/enzimos-build/build_iso.py --inside "$options"
 '''.replace('__TOOLS__', ' '.join(TOOLS)).replace('__BUILDER__', BUILDER)
 
 
-# --- Inside the build root (root): enzimOS and Arch packages ----------------------------------
 
 def vercmp(left, right):
     return int(run('vercmp', left, right, capture_output=True, text=True).stdout)
@@ -416,7 +410,7 @@ def package_member(package, member):
 
 
 def require_paired_layout(installer, layout):
-    """Refuse before the long build when the layout was not rebuilt with the installer."""
+    """Require the runtime layout and installer to use the same source revision."""
     revision = package_member(installer, INSTALLER_RECEIPT)['source_heads']['enzimos-installer']['local']
     recorded = package_member(layout, LAYOUT_REVISIONS).get('enzimos-installer')
     if recorded != revision:
@@ -609,7 +603,6 @@ def inside(options):
     shutil.copyfile(work / 'build/result.json', work / 'result.json')
 
 
-# --- Inside the build root (unprivileged): reports, Flatpaks and assembly ---------------------
 
 def extract_data(package, destination, kind):
     destination = Path(destination)

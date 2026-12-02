@@ -40,8 +40,7 @@ def qualify(check,module_trial):
         check(result=={'status':'up-to-date-no-new-generation'},'repeat update was not a true full-upgrade no-op')
     check(protected=={str(p) for base in ('module-views','boot-stage') for p in native.owned_directories(native.STATE/base)},'no-op allocated resources')
     check(output(['snapper','--no-dbus','-c','root','--csvout','list','--columns','number,type,pre-number'])==before_shots,'no-op or transient cleanup changed retained root snapshots')
-    # A conservative bounded refusal protects all existing boot resources. These
-    # empty capacity witnesses are NOT represented as usable boot generations.
+    # Empty capacity witnesses must never appear as usable boot generations.
     witnesses=[]
     try:
         for i in range(native.MAX_BOOT_GENERATIONS):

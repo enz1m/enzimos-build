@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-# TEST-ONLY first-boot verification of a fresh enzimOS installation; powers off after.
+# Runs in a fresh test installation and powers it off after checks.
 # shellcheck disable=SC2016  # check expressions are single-quoted on purpose: eval runs them
 set -uo pipefail
 expected_encrypt=yes # Set by the test harness from its explicit answers.
@@ -99,7 +99,7 @@ check background-trust-record 'systemctl is-active --quiet enzimos-background-tr
 admin_uid=$(id -u admin)
 systemctl start "user@$admin_uid.service"
 background() { runuser -u admin -- env XDG_RUNTIME_DIR="/run/user/$admin_uid" timeout 40 enzimos-background "$@" 2>&1; }
-# Two rounds: the second exercises the running service's cache and event handling.
+# Repeated queries cover cached results and service events.
 caps=$(background capabilities | tr -d '\n'); query=$(background query); sleep 3
 caps2=$(background capabilities | tr -d '\n'); query2=$(background query)
 printf 'ENZIMOS_FIRSTBOOT_BACKGROUND %s\n' "capabilities $caps" "query $query" "capabilities-again $caps2" "query-again $query2"

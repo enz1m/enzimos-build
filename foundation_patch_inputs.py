@@ -74,8 +74,7 @@ def prepare(base_inputs,assembly,policy_build,output):
     if base['status']!='PASS-foundation-inputs' or 'patch.iso' in base['inputs']:raise Invalid('unexpired original foundation inputs required')
     for name,v in base['inputs'].items():
         if digest(base_inputs.parent/name)!=v['sha256']:raise Invalid('base input changed')
-    # Two <=32 MiB patches and appended copies, <=48 MiB ISO, and bounded logs.
-    # Large unchanged images/ISO MUST be reflinked/hardlinked, never silently copied.
+    # Reflink or hardlink unchanged images to stay within the stated budget.
     if shutil.disk_usage(Path(output).absolute().parent).free<FREE_FLOOR+224*1024**2:raise Invalid('patch preparation headroom')
     build=load(Path(policy_build));package=Path(build['package'])
     if digest(package)!=build['sha256']:raise Invalid('policy build changed')

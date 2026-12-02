@@ -1,6 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""TEST client: the Settings app's use of org.enzimos.System1 (Query + schemas 25-27)."""
+"""Exercise the Settings System1 requests against a disposable guest."""
 import json
 import os
 from pathlib import Path

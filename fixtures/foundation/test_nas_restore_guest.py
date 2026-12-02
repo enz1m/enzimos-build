@@ -1,13 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""NAS-source file restore entirely through the authenticated backend (payload-script).
-
-Inside the guest-private SMB lab (Samba share, pinned repository ID): a new local lab point is replicated to the NAS
-through the API (schema22); a NAS-only point (as if the local disk were lost) holding a
-probe file from enzimos-admin's home is retrieved through the API (schema23) into the
-local repository; export/grant/deliver (schemas19-21) then restore the file as a new
-private file. Real polkit per call; restart dedup; reused retrieval ID refused. Tiny lab
-points with the exact whole-system scope/tag/host, NOT full-system backups."""
+"""Retrieve a remote-only backup point and restore a file through authenticated APIs."""
 import hashlib
 import json
 import os

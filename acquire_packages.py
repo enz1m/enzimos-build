@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Explicit HTTPS acquisition into a NEW directory; hashes are not signature approval."""
+"""Acquire files over HTTPS into a new directory without granting signature approval."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone

@@ -1,8 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Remote replica compromise rotation inside the guest-private SMB lab: new remote
-encryption context, verified copy, a REAL process death at a switch boundary, reviewed
-resume, discard, and the old remote repository left on the server (disclosed)."""
+"""Check SMB backup key rotation, interruption, resume and retained repositories."""
 import json
 import os
 from pathlib import Path
@@ -81,10 +79,7 @@ def local_point(check):
         config=backup.read_config()
         if not Path(config['repository'],'config').exists():backup.initialize()
         if not backup.snapshots(config):
-            # A tiny lab-only point with the exact whole-system scope/tag/host (as the remote
-            # retrieval fixture does remotely): the SMB lab share lives on the same
-            # 2 GiB backup disk, so a full system point would exhaust it twice over.
-            # NOT a full-system backup; transport/rotation of real encrypted points only.
+            # Reuse the backup disk for the SMB share, with a small point to fit both copies.
             import subprocess
             sources=[Path('/run/lab-point')/name for name in ('system','home','boot','inventory')]
             for folder in sources:folder.mkdir(parents=True,exist_ok=True)
@@ -112,7 +107,7 @@ class ReadTee:
 
 def qualify(check,payload):
     global PAYLOAD
-    # Install the backend BEFORE the SMB lab snapshots the package inventory it preserves.
+    # The SMB fixture records the installed package inventory.
     PAYLOAD=payload;api.install(check,payload);native.run(['systemctl','stop',api.UNIT]);local_point(check)
     tee=ReadTee(remote.os);remote.os=tee
     try:return run(check,payload)

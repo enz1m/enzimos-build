@@ -1,16 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Close the recovery lifecycle: retire the recovery's fallback chain and then the root an
-adopted recovery replaced (payload-script; three runs around two loader-started offline
-coordinator boots).
-
-Run 1: conclude the adopted recovery (legacy + staged entries detached while a confirmed
-registered generation on the adopted root runs), boot-retire generations still bound to the
-old roots, prepare + stage the offline retirement of the recovery's fallback root/history.
-Run 2 (after coordinator-boot): finish it (birth tombstoned), then prepare + stage the
-superseded root with its nested old history (now unowned), deepest first.
-Run 3 (after coordinator-boot): finish; the superseded root and its nested subvolumes are
-gone, the activation is tombstoned and the adopted generation still confirms."""
+"""Verify offline retirement of both the fallback and superseded roots after recovery."""
 import json
 import os
 from pathlib import Path

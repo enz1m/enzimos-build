@@ -1,7 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-# TEST payload: the enzUI desktop PREVIEW on a fresh install. Reports the greeter, waits for the
-# harness to log in through it (keystrokes over QMP), then reports the user session and logs.
+# Wait for an interactive login through the installed greeter.
 set -uo pipefail
 wait_for() { local label=$1 limit=$2; shift 2; for _ in $(seq "$limit"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; printf 'ENZIMOS_DESKTOP_TIMEOUT %s\n' "$label"; return 1; }
 report() { journalctl -b --no-pager -u greetd | tail -40 | sed 's/^/ENZIMOS_DESKTOP_JOURNAL /'; for f in /home/*/.local/state/enzui/*.log /var/log/greetd*.log; do [[ -f $f ]] && tail -40 "$f" | sed "s|^|ENZIMOS_DESKTOP_LOG ${f##*/} |"; done; }

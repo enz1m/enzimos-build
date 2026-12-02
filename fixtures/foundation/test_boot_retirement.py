@@ -103,8 +103,7 @@ def controls(check,mode):
     inventory=native.output(['pacman','-Q']);authority=native.authority_identity()
     existing=catalog()['generations'];old=sorted(name for name in existing if name not in NEW)
     live=running();kernels=native.installed_kernels();options=Path('/proc/cmdline').read_text().strip()
-    # After a real update the ESP-root kernels belong to the legacy entries, not the
-    # running root; stage fresh aliases from the running generation's verified files.
+    # Reuse verified artifacts from the running generation when staging alias entries.
     stage=Path('/boot/enzimos/generations')/live if live else Path('/boot')
     size=sum(os.path.getsize(stage/n) for f in kernels for n in (f'vmlinuz-{f}',f'initramfs-{f}.img'))
     print('ENZIMOS_BOOT_RETIREMENT_FIXTURE '+json.dumps({'generations':{n:{'ordinal':r['ordinal'],'state':r['state'],'confirmed':r['first_confirmation'] is not None} for n,r in existing.items()},

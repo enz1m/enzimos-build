@@ -1,7 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-# TEST payload: installed local backup without Settings (scratch disk serial enzimos-fixture).
-# The scenario file selects "initialize" (default) or "adopt"; see backup_check.py.
+# Exercise local backup on the disposable disk identified by enzimos-fixture.
 set -uo pipefail
 payload=/run/enzimos-testpayload
 scenario=$(cat "$payload/scenario" 2>/dev/null || printf initialize)

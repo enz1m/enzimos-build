@@ -20,8 +20,7 @@ def prepare(payload,check):
     identifier=image.image_id(manifest['identity'])
     image.INPUT.mkdir(mode=0o700,parents=True,exist_ok=False)
     shutil.copyfile(payload/'recovery-image-manifest.json',image.INPUT/'manifest.json')
-    # Refresh installed exactly these bytes. Publication creates NEW resources,
-    # never adopts the old fixture path or replaces its still-usable recovery entry.
+    # Keep the fixture's existing recovery entry bootable while publishing a distinct image.
     shutil.copyfile('/boot/enzimos-recovery/kernel',image.INPUT/'kernel')
     shutil.copyfile('/boot/enzimos-recovery/initrd.img',image.INPUT/'initrd.img')
     line=native.entry_fields(Path('/boot/loader/entries/recovery.conf').read_text(),None)['options']

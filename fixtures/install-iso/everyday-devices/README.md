@@ -6,9 +6,9 @@ Run one VM at a time with the workspace resource lock, one CPU, 4 GiB guest RAM,
 no external network, and the existing installer VNC tool for native input. The
 VM harness owns QMP; never open a second connection.
 
-`run.sh` runs real local CUPS, NetworkManager WireGuard/OpenVPN and connectivity
-tests, and checks that enzimos-mount (D-117) is installed, registered and enabled
-with the session while GVfs's SMB/MTP backends and metadata daemon are absent.
+`run.sh` checks CUPS, NetworkManager WireGuard and OpenVPN, connectivity and
+mount service registration. The fixture checks that GVfs SMB, MTP and
+metadata services are absent.
 Network share, phone and drive flows need an active local login (polkit
 `allow_active`), so they are qualified in the dedicated mount VM
 (`tools/mount_vm.py check`), not by this root-driven payload. Fixture-only Samba and WireGuard tooling must come from the

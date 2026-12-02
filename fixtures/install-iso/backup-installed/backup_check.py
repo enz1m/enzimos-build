@@ -1,20 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""TEST payload: installed-system local backup without Settings, as root in the guest.
-
-Scenarios (argument):
-  initialize  format the scratch disk, enroll it through the supported root
-              setup route (--provision-plan/--provision-apply, "Create a new
-              repository"), leave it attached but unmounted, then run the
-              System1 backup-create sequence (--system-backup-create), the
-              standalone --backup-create, manual retention, and verify the
-              snapshots with the stored password on a read-only mount.
-  adopt       format the scratch disk, create a repository with plain restic,
-              adopt it through the same root route ("Use an existing
-              repository", right password), back up into it through the System1
-              sequence and verify the snapshots.
-
-Markers: ENZIMOS_PAYLOAD_OK/FAIL <step>. Exit status 0 only when every step passed.
-"""
+"""Exercise local backup using a new or pre-existing repository on a scratch disk."""
 import fcntl
 import json
 import os
@@ -319,8 +304,7 @@ def all_snapshots(uuid):
 
 
 def skip_and_space(uuid, first, owner, home):
-    """2026-11-05 backup review: skipped folders, removal, space limit, an
-    unplugged drive and reconnecting it."""
+    """Check exclusions, removals, retention and backup drive reconnection."""
     base = f'/backup-source/home/{home.name}'
     rows = listing(uuid, first, base) or []
     mark(any(r.endswith('/proj/src/app.js') for r in rows) and not any('/node_modules' in r for r in rows),
@@ -354,7 +338,6 @@ def skip_and_space(uuid, first, owner, home):
     mark(after == [newest] and budget.get('over') is True, 'budget-keeps-only-newest', json.dumps({'after': after, 'budget': budget}))
     del policy['budget_bytes']
     Path('/etc/enzimos/backup-retention.json').write_text(json.dumps(policy))
-    # The drive is unplugged: recorded as waiting, not a silent failure.
     device = DISK.resolve().name
     sysdev = Path(f'/sys/block/{device}/device').resolve()
     bus_id = sysdev.name
@@ -365,7 +348,6 @@ def skip_and_space(uuid, first, owner, home):
     print(f'ENZIMOS_PAYLOAD_STEP absent-backup exit={absent.returncode} {absent.stderr.strip()[-200:]}', flush=True)
     run = json.loads((CONTROL/'backup-run-status.json').read_text()) if (CONTROL/'backup-run-status.json').exists() else {}
     mark(run.get('state') == 'waiting-for-drive', 'absent-drive-is-waiting', json.dumps(run))
-    # Connected again: udev marks it no-automount and asks for the owed backup.
     marker = CONTROL/'backup.enabled'
     fake_marker = not marker.exists()
     if fake_marker:

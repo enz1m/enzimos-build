@@ -155,8 +155,7 @@ if public.is_dir():
         server.terminate()
         server.wait(timeout=5)
 
-# The exact fresh private USB was partitioned before account login so its
-# initial presence does not qualify as hotplug. Real desktop authorization follows.
+# Attach after desktop login to exercise hotplug authorization.
 fixture = json.loads(Path('/run/enzimos-parity-usb.json').read_text())
 assert fixture['fixture_only'] is True and fixture['previously_empty'] is True
 device = fixture['filesystem']

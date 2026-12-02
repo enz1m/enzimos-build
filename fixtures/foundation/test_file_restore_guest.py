@@ -1,14 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Administrator file restore through the backend with real polkit (payload-script; two runs).
-
-Run 1: a tiny lab recovery point (exact whole-system scope/tag/host, NOT a full-system
-backup: the 2 GiB lab backup disk) holds a probe file from enzimos-admin's home; the live
-file is then damaged. Through the API: export (schema19) -> grant to the current account
-(schema20) -> deliver (schema21) as a NEW private file; stale/missing-plan refusals, replay
-refusal after delivery, and a collision delivery that must end uncertain without
-overwriting. Restart dedup. Run 2 (later boot): completed jobs dedup, the uncertain job
-never replays, the grant expires with the boot, outputs unchanged."""
+"""Check authenticated file export, grants and delivery, including collisions and reboot."""
 import hashlib
 import json
 import os

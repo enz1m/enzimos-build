@@ -1,6 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Combined disposable-guest controls for batched policy53 (no UI/app execution)."""
+"""Check combined policy guards in a disposable guest."""
 import json
 import os
 from pathlib import Path

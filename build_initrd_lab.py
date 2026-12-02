@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build diagnostic mkinitcpio/systemd initrds; the assembly root is NOT deployable."""
+"""Build mkinitcpio and systemd initrds for disposable diagnostic guests."""
 import argparse
 from datetime import datetime, timezone
 import json

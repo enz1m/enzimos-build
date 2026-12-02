@@ -1,11 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-# Recovery environment, before the recovery screen: find the enzimOS
-# installation on the disk this environment booted from, unlock it (the
-# passphrase is asked on the boot console), mount it where the recovery tools
-# expect it, and import its administrator accounts: they authorize recovery
-# actions exactly as on the installed system. Without an installation (or
-# with the passphrase declined) recovery still offers restoring a backup.
+# Use the boot installation's administrators when the installation can be unlocked.
 set -uo pipefail
 export PATH=/usr/bin
 state=/run/enzimos-recovery-env
@@ -48,7 +43,6 @@ mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol="$root_subvol" "$devic
 # Btrfs shares log replay options across subvolumes of the same filesystem.
 mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol=enzimos-home "$device" /home || true
 mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol=enzimos-control "$device" /var/lib/enzimos-control || exit 1
-# The recovery screen speaks the installation's language.
 if [[ -f $installed/root/etc/locale.conf ]]; then
 	install -m 0644 "$installed/root/etc/locale.conf" /etc/locale.conf
 fi

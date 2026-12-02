@@ -15,8 +15,7 @@ def qualify(check, payload):
     payload = Path(payload);package = payload/'system-backend.pkg.tar.zst'
     check(native.output(['pacman', '-Q', 'enzimos-native-policy']) == 'enzimos-native-policy 0.1.0-38', 'wrong native dependency')
     check(native.sha(package) == json.loads((payload/'backend-build.json').read_text())['sha256'], 'backend input changed')
-    # A fresh LAB-only signing identity exists in this guest RAM only. No disabled
-    # signature checking, host trust, production/private user credential access.
+    # The disposable signing key remains in guest RAM.
     key = Path('/run/backend-lab-signing');key.mkdir(mode=0o700)
     native.run(['gpg', '--homedir', key, '--batch', '--pinentry-mode', 'loopback', '--passphrase', '', '--quick-generate-key',
                 'enzimOS DISPOSABLE backend package', 'ed25519', 'sign', '1d'])

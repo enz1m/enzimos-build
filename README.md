@@ -28,7 +28,7 @@ assembler's `build.json`. Each build uses the newest published packages:
 
 The ISO carries one pacman-owned system image. The live installer applies its
 kiosk configuration in RAM. Installation verifies and extracts the image and
-installs the packages selected for NVIDIA or Surface IPTS hardware from the
+installs the packages selected for NVIDIA or IPTS hardware from the
 offline pool. The standard and LTS kernels are in the system image.
 
 Fresh installations include fcitx5 and CJK fonts. To use the Chinese input
@@ -57,8 +57,8 @@ The signed `enzimos-desktop-runtime` package supplies the live and installed des
 aquamarine, the matching scene plugin, the Shell, portal backends and the
 private Xwayland companion. The assembler checks the companion executable,
 license and runtime packages against the desktop build receipt and the Arch
-cohort. The shared image requires installer 0.2.3-7, recovery environment
-0.1.0-7, ISO runtime layout 0.1.0-11 and desktop runtime 0.1.0-13 or newer.
+cohort. The shared image requires installer 0.2.3-14, the recovery environment,
+ISO runtime layout 0.1.0-18 and desktop runtime 0.1.0-13 or newer.
 The runtime layout records the source revision used to build the installer
 package. The desktop runtime includes both snapshot and backup restore.
 
@@ -76,7 +76,7 @@ The installer stages only selected hardware packages in RAM. Use at least
 4 GiB of guest RAM and about 8 GiB of available host memory. A 64 GiB target
 disk gives the release fixture room for the bundled apps, swap and recovery.
 The installer calculates the minimum before partitioning. NVIDIA graphics
-and Surface IPTS can increase the requirement.
+and IPTS packages can increase the requirement.
 
 The media manifest records installed package and model sizes, the unpacked
 desktop stage, and the uncompressed OSTree objects for the offline Flatpaks.
@@ -94,7 +94,7 @@ media directly. The live installer and its rescue environment are unified
 kernel images (UKIs) with embedded command lines and initrds. The live
 initrd binds the squashfs and the installer checksum list to the signed UKI.
 
-For the experimental shim/MOK profile, also pass `--secure-shim SHIM_DIR`.
+For the shim/MOK profile, also pass `--secure-shim SHIM_DIR`.
 Obtain Debian's `shim-signed 1.51+16.1-2` and
 `shim-helpers-amd64-signed 1+16.1+2` for amd64 from a signature-verified Debian
 repository. Extract their files into a new input directory as follows.
@@ -106,9 +106,8 @@ repository. Extract their files into a new input directory as follows.
 | `shim-signed.copyright` | `usr/share/doc/shim-signed/copyright` |
 | `shim-helpers-amd64-signed.copyright` | `usr/share/doc/shim-helpers-amd64-signed/copyright` |
 
-The assembler checks the exact reviewed bytes before including them. Build on
-a trusted signing workstation with a mode-0600 private key. The public build
-entry point stages signing inputs in a private temporary filesystem.
+The assembler checks the exact reviewed bytes. Use a mode-0600 private key.
+The builder stages signing inputs in a private temporary filesystem.
 
 ```sh
 sudo python3 build_iso.py --output /build/enzimos-secure-media \
@@ -140,14 +139,13 @@ Choose the installed EFI System Partition, then select **ENROLL_THIS_KEY.cer**
 in its top folder.
 Check the fingerprint shown by MokManager against the installer result,
 then choose **Continue → Yes → Reboot**. Firmware PK, KEK and db keep their
-existing trust policy. The installer keeps the opt-in control unavailable for alongside layouts until
-the Windows and BitLocker boot flow is qualified.
+existing trust policy. Alongside installation uses a separate enzimOS ESP.
 
 The machine key resides in the LUKS-encrypted, root-owned control volume.
 Only the public certificate and signed EFI images are on the installed ESP.
-The media key stays on the signing workstation. The earlier manually
-provisioned firmware-db installation still uses
-`/run/enzimos-owner-key/{owner.key,owner.crt,owner.cer}` on the live system.
+Keep the media key on the signing host. To supply an owner key trusted
+by firmware db, stage `/run/enzimos-owner-key/{owner.key,owner.crt,owner.cer}`
+on the live system.
 
 The builder produces the unsigned ISO when invoked without signing flags.
 Qualify the signed media and installed update and recovery paths, driver
@@ -160,7 +158,7 @@ Use `build_install_iso.py --desktop-package ARCHIVE` with the reviewed native
 package reports and Arch cohort. `build_iso.py` takes the signed desktop
 package from the system repository.
 
-### Surface touch and pen
+### IPTS touch and pen
 
 Build [iptsd v3.1.1](https://github.com/linux-surface/iptsd/tree/v3.1.1) with
 Meson, prefix `/usr`, systemd support and `-Ddebug_tools=[]`, and install it
@@ -174,8 +172,7 @@ When `enzimos-ipts-dkms` is published, the ISO bundles it and the matching
 Arch build dependencies. The installer selects that cohort only when it
 detects the IPTS MEI client. DKMS's pacman hooks build for Linux and Linux LTS
 and rebuild on kernel and header updates. The live installer uses external
-input or firmware-supported input. Keep the retired prebuilt module directory
-and its udev rule and systemd unit out of the desktop stage.
+input or firmware-supported input.
 
 For signature-enforcing kernels, configure DKMS's `mok_signing_key` and
 `mok_certificate` in `/etc/dkms/framework.conf.d/` before rebuilding against
@@ -249,9 +246,8 @@ python3 -B prepare_flatpak_media.py --output /path/to/new-flatpak-media \
 Pass its `flathub/` and `enzimos/` directories as `--flatpak` and
 `--enzimos-flatpak`. The installer keeps the online remotes as the apps’
 origins and installs the selected refs and runtimes from the media. Use
-installer 0.2.0-5 or newer, which installs the full native package set in one
-transaction, and the native Files, Terminal, Text and Store packages. Task Manager comes from the signed Flatpak fleet. Historical
-images can still be assembled with their original reviewed inputs.
+installer 0.2.0-5 or newer for a single native package transaction. Files,
+Terminal, Text and Store are native packages. Task Manager is a signed Flatpak.
 
 The build and VM scripts require the corresponding Linux tools, such as
 bubblewrap, makepkg, QEMU and firmware. Use a fresh output directory for each

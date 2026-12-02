@@ -33,7 +33,7 @@ def publish_image(payload):
 
 
 def build_image(check):
-    """Native68+: the packaged builder makes a NEW coordinator image on this system."""
+    """Build the independent coordinator image through the installed package."""
     import recovery_build
     modules=Path('/usr/lib/modules');release=os.uname().release
     if not (modules/release/'vmlinuz').is_file():release=sorted(p.name for p in modules.iterdir() if (p/'vmlinuz').is_file())[-1]

@@ -63,7 +63,7 @@ def runtime_archive(summary, archive):
     parts = path.parts
     if not parts or '..' in parts:
         raise Invalid('invalid runtime archive path')
-    # Older builders sometimes copied their reports elsewhere under work/.
+    # Support reports moved away from their relative archive paths.
     if parts[0] == 'work':
         if parts[1:2] == (directory.name,):
             return directory.joinpath(*parts[2:])

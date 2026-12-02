@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""TEST ONLY: format the harness's fresh private 8GiB USB before account login."""
+"""Prepare the fixture's private USB disk before login."""
 import json
 from pathlib import Path
 import subprocess

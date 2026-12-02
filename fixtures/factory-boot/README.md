@@ -1,9 +1,7 @@
 # Factory-chain firmware fixture
 
-`probe.c` is an authored firmware-only probe, not an OS loader or kernel.
-It is compiled against the exact shim release's bundled GNU EFI and uses the debug
-port to record its own execution. The explicit lab driver lives in the local
-workspace archive; no unit test starts a VM, generates keys or enrolls firmware.
+`probe.c` uses the firmware debug port to record execution. Build it
+against the GNU EFI version bundled with the shim release under test.
 
 In a new private OVMF variable store, `ENROLL` refuses outside Setup Mode and writes
 only the disposable lab `db` and `PK`. `certificates.h` is generated from the lab

@@ -1,8 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-# REVIEW payload (human review, not a qualification): replaces the greeter with the enzimOS
-# Installer kiosk in --demo mode (simulated installation; no disk is written) so the UI can
-# be judged over VNC. Restarting from the finished page relaunches it.
+# Switch the disposable guest to the installer kiosk in demo mode.
 set -uo pipefail
 here=$(dirname "$0")
 if [[ -f $here/enzimos-installer ]]; then

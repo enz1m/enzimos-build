@@ -33,8 +33,7 @@ def qualify(check,payload,module_trial,cut=False):
     expected=dict(line.split(' ',1) for line in (CONTROL/'new-packages.txt').read_text().splitlines())
     admitted=set()
     for name,version in expected.items():
-        # This dated fixture preserves epoch in its downloaded filenames.
-        # Admit the one exact existing form, never a broad name/version glob.
+        # This fixture preserves package epochs in filenames. Accept only that exact form.
         matches=[]
         for archive_version in {version,version.split(':')[-1]}:
             for arch in ('x86_64','any'):
@@ -49,8 +48,7 @@ def qualify(check,payload,module_trial,cut=False):
             destination=target/path.name;shutil.copyfile(path,destination);destination.chmod(0o600)
             files[path.name]={'bytes':destination.stat().st_size,'sha256':native.sha(destination)}
     check(files and 'verified.db' in files,'cohort package source unavailable')
-    # This new fixture uses the separately reverified September25 cohort. The
-    # prior fixture and expired admission remain immutable in their archives.
+    # Verify the declared cohort before starting the update fixture.
     native.atomic_json(cohort/'admission.json',{'schema':1,'files':files,'expires_at':'2026-09-26T08:40:21.278510+00:00','signature_policy':'Required TrustedOnly'})
     update_operation.CONFIG.write_text(update_operation.configuration());update_operation.CONFIG.chmod(0o600)
     native.run(['systemctl','start',UNIT]);native.run(['install','-m','0644',payload/'update_api_client.py','/usr/lib/enzimos-lab/update_api_client.py'])

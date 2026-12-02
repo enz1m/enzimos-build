@@ -22,8 +22,7 @@ def run_export(check):
     check(native.output(['pacman','-Q','enzimos-native-policy'])=='enzimos-native-policy 0.1.0-52','wrong selective candidate')
     native.run(['mount','/backup-repository']);config=backup.read_config();rows=backup.snapshots(config)
     snapshot=next(row['id'] for row in rows if row['id'].startswith(Path('/var/lib/enzimos-control/backup-snapshot').read_text()))
-    # This branch was recaptured after the original history test changed its
-    # home marker. Use the separately preserved, known hidden-file fixture.
+    # Use the independently retained hidden-file fixture.
     path='/backup-source/home/enzimos-admin/.var/app/org.enzimos.Fixture/hidden-data'
     live=Path('/home/enzimos-admin/.var/app/org.enzimos.Fixture/hidden-data')
     check(live.read_bytes()==b'hidden-home-in-backup\n','hidden-file fixture changed')

@@ -1,9 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Development builds only: key-only SSH (and mDNS) into the live installer and the
-installed system, so a test install on real hardware can be followed remotely.
-
-Enabled by ENZIMOS_DEV_SSH_KEY=<public key file> at build time; release media never
-carry it. Root may log in with that key only; passwords are refused."""
+"""Enable key-only SSH on development images with ENZIMOS_DEV_SSH_KEY."""
 import os
 from pathlib import Path
 

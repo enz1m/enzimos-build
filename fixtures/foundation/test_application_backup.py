@@ -74,8 +74,7 @@ def qualify(check,payload):
     app_commit=native.output(['flatpak','info','--system','--show-commit','org.enzimos.BackupProbe//test'])
     runtime_commit=native.output(['flatpak','info','--system','--show-commit','org.enzimos.BackupRuntime//test'])
     check(len(app_commit)==64 and len(runtime_commit)==64,'real Flatpak commits unavailable')
-    # Stop writers before the current generic source capture: this test qualifies
-    # quiescent actual deployment fidelity, not an unimplemented global Flatpak lock.
+    # Quiesce writers because source capture does not lock the deployment globally.
     inventory=native.output(['pacman','-Q']);result=backup.backup();point=result['snapshot_id']
     native.atomic_json(Path('/var/lib/enzimos-control/application-backup.json'),{'snapshot_prefix':point,'sqlite_sequence':sequence,
         'sqlite_sha256':native.sha(export),'app_commit':app_commit,'runtime_commit':runtime_commit,'inventory':inventory})

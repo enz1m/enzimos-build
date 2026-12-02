@@ -1,9 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Put the installed recovery environment on the ESP with its boot entry, after
-# installation and after each package upgrade. Files are copied whole and
-# renamed into place; unchanged ones are left alone. Without systemd-boot
-# (BIOS installs) nothing is done.
+# systemd-boot entries refer to the recovery environment on the ESP.
 set -eu
 src=/usr/lib/enzimos/recovery-env
 esp=/boot
@@ -18,9 +15,7 @@ for f in vmlinuz initrd.img base.sfs usr.sfs; do
 	fi
 done
 sync -f "$dst"
-# Shim refuses this split kernel on an owner-signed installation, and the
-# refused load changes PCR 7, so the next boot could not unlock from the TPM.
-# The native policy lists the environment there only as an owner-signed UKI.
+# Shim requires an owner-signed UKI. A refused split-kernel boot changes PCR 7.
 if [ -e /var/lib/enzimos-control/secure-boot/config.json ]; then
 	exec /usr/lib/enzimos-native/enzimos-policy secure-boot recovery-entries
 fi

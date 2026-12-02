@@ -83,14 +83,7 @@ def foundation():
 
 
 def mount_service():
-    """enzimos-mount replaces GVfs's SMB/SFTP/MTP backends (D-117).
-
-    Its real protocol, device and failure flows need an active local login
-    (polkit allow_active), which a root-driven runuser process is not; they are
-    qualified in the dedicated VM (tools/mount_vm.py check). Here: the installed
-    service is complete, registered, enabled with the session and GVfs's
-    competing backends and metadata daemon are absent.
-    """
+    """Check installed mount service registration and absence of competing GVfs backends."""
     run(['pacman', '-Q', 'enzimos-mount', 'enzimos-aft-mtp', 'sshfs', 'smbclient', 'libmtp', 'ifuse', 'usbmuxd'])
     for gone in ['gvfs', 'gvfs-smb', 'gvfs-mtp', 'android-file-transfer']:
         assert run(['pacman', '-Q', gone], ok=False).returncode != 0, gone

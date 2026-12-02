@@ -18,8 +18,7 @@ mount -t iso9660 -o ro,nosuid,nodev,noexec "$payload" /payload
 (cd /payload && sha256sum --strict -c SHA256SUMS)
 cp -a /payload/public-keys/. /run/lab-public-keys/
 chmod 700 /run/lab-public-keys
-# GPT fixture: 1 MiB Limine embedding, 512 MiB ESP, remaining Btrfs.
-# Sizes/names here are NOT selected installer defaults.
+# Keep the small fixture ESP separate from product sizing.
 sfdisk "$target" <<'LAYOUT'
 label: gpt
 start=2048, size=2048, type=21686148-6449-6e6f-744e-656564454649, name="enzimos-lab-bios"
@@ -59,8 +58,7 @@ esp_uuid=$(blkid -s UUID -o value "$esp")
 printf 'UUID=%s / btrfs subvol=lab-root,compress=zstd 0 0\nUUID=%s /home btrfs subvol=lab-home,compress=zstd 0 0\nUUID=%s /boot vfat umask=0077 0 2\n' \
     "$root_uuid" "$root_uuid" "$esp_uuid" > /target/etc/fstab
 printf 'enzimos-disposable-lab\n' > /target/etc/hostname
-# The public direct-trust cache contains only quorum-approved packagers. This
-# fixed-snapshot fixture is NOT a qualified rolling-update keyring lifecycle.
+# Limit the fixture trust cache to quorum-approved package signers.
 mkdir -p /target/etc/pacman.d/gnupg
 cp -a /payload/public-keys/. /target/etc/pacman.d/gnupg/
 chmod 700 /target/etc/pacman.d/gnupg

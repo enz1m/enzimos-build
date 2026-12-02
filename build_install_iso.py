@@ -1,13 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build the enzimOS development install ISO (hybrid BIOS/UEFI, Limine) from verified inputs.
-
-Contents: the reviewed quorum-verified package cohort with detached signatures, the approved
-public-key cache, the native-policy package (signed on the target machine at install time
-with a key generated there; no enzimOS signing key exists yet), a live installer initramfs
-built with the verified toolroot's mkinitcpio, and Limine BIOS/UEFI boot files. Unprivileged,
-sandboxed, no network, no host package or key changes. A development artifact: NOT a release.
-"""
+"""Assemble a hybrid development ISO from verified package and live runtime inputs."""
 import argparse
 from datetime import datetime, timezone
 import json
@@ -33,14 +26,7 @@ INSTALLER = RUNTIME_REPOS/'enzimos-installer/live'
 VOLUME = 'ENZIMOS_INSTALL'
 OFFICIAL_FLATPAK_MEDIA = 'PASS-official-flatpak-media'
 ENZIMOS_DESCRIPTOR_SHA256 = 'd9628aee0aaca7826c9410719b1d72daefe9d55ffc9a813c831b7ff7979c89ff'
-# Keep assembly bounded while carrying offline accessibility voices and Unicode
-# data. Accessibility added~47MiB; the reviewed native Store and existing
-# CPU/Vulkan/speech runtime archives add~73MiB. Keep a finite development bound.
-# The 761-package reviewed desktop/device closure also carries its offline bytes
-# on the media, plus the five Rust runtime packages. The base AI models
-# (LFM3-VL-2B, MiniCPM5 and Whisper, ~1.8 GB), offline streaming speech
-# (~120 MB) and the on-disk recovery environment (~1.2 GB) add about 3 GB.
-# Keep a fixed ceiling; do not infer a release payload from size.
+# Bound assembly even when the offline cohort includes models and recovery images.
 MAX_ISO = 12*1024**3
 # Installer files placed in the live root (source name -> path in the root).
 LIVE_FILES = {'enzimos-install.sh': 'usr/lib/enzimos-installer/enzimos-install.sh',
@@ -131,9 +117,7 @@ chown -h 0:0 root/etc/localtime
 
 def live_root(verified, cohort, desktop, out, version_file, policy_package, installer_package,
               policy_runtime_package, *, installer=INSTALLER, system_image=None):
-    """The live installer system: the verified packages (minus target-only ones), the enzUI
-    desktop snapshot + graphical installer, as a root-owned squashfs; its own kernel and a
-    small initramfs that mounts it (so the live kernel always matches its modules)."""
+    """Build a live squashfs and initramfs whose kernel matches the included modules."""
     work = out/'live';work.mkdir()
     excluded = LIVE_EXCLUDE | {r['name'] for r in verified['packages'] if r.get('surface_touch_only')}
     names = sorted(r['url'].rsplit('/', 1)[-1] for r in verified['packages']
@@ -151,7 +135,6 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
     if system_image is None:
         run_command(fake(LIVE_SCRIPT + LIVE_SETUP, False), out, 'live-root', 1800)
     else:
-        # Only the temporary mkinitcpio tree is modified here; the image stays sealed.
         run_command(['unsquashfs', '-no-xattrs', '-processors', '4', '-no-progress',
                      '-d', work/'root', system_image/'live.sfs'], out, 'live-tools-root', 1800)
         run_command(fake(LIVE_SETUP, False), out, 'live-root', 1800)
@@ -170,9 +153,7 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
         shutil.copyfile(artifacts/'gschemas.compiled',schemas/'gschemas.compiled')
     run_command(builder_argv(root, artifacts, ['/usr/bin/depmod', '-a', kver]), out, 'live-depmod', 300)
     shutil.copyfile(modules[0]/'vmlinuz', artifacts/'vmlinuz-linux')
-    # The installer's gpg-agent runs as root and keeps its socket under /run/user/0 when
-    # that exists; logind deletes it when root's last session ends (a console or SSH
-    # login during the install), and the agent then exits. Lingering keeps it for the boot.
+    # Keep root's gpg-agent socket alive when the final console or SSH session closes.
     (root/'var/lib/systemd/linger').mkdir(parents=True, exist_ok=True)
     (root/'var/lib/systemd/linger/root').touch()
     # Development builds only (ENZIMOS_DEV_SSH_KEY): key-only SSH into the live installer.
@@ -201,9 +182,7 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
                 'excluded': omitted, 'squashfs': system_image/'live.sfs',
                 'vmlinuz': artifacts/'vmlinuz-linux'}
 
-    # ENZIMOS_DEV_FAST: quick compression for iteration (larger image, same contents).
     level, processors = ('3', '8') if os.environ.get('ENZIMOS_DEV_FAST') else ('15', '2')
-    # Files the unprivileged build steps created are the real user's; they belong to root.
     # SquashFS defaults its queues to 25% of host RAM, which can exceed the
     # builder cgroup. Bound the cache independently of compressor workers.
     squash = f"cd /work && find root -xdev -uid {os.getuid()} -exec chown -h 0:0 {{}} +; mksquashfs root live.sfs -noappend -comp zstd -Xcompression-level {level} -b 1M -processors {processors} -mem 256M -no-progress -quiet"
@@ -336,11 +315,7 @@ def check_desktop_xwayland(desktop, packages):
 
 
 def desktop_archive(stage, media, owned=frozenset()):
-    """The enzUI desktop PREVIEW snapshot as one root-owned archive plus a per-file manifest.
-
-    Paths a native package installed on the target owns are left out: the
-    package provides them, and an archived copy would replace its files with
-    the archive's uniform mtime (pacman -Qkk then reports them altered)."""
+    """Archive the desktop stage without replacing files owned by native packages."""
     stage = Path(stage).resolve(strict=True)
     files = {p.relative_to(stage).as_posix(): digest(p) for p in sorted(stage.rglob('*')) if p.is_file() and not p.is_symlink() and p.relative_to(stage).as_posix() not in owned}
     exclude = media/'desktop-preview.exclude'
@@ -563,9 +538,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         if not 189 <= verified['package_count'] <= 1024:raise Invalid('reviewed install cohort size expected')
         if not any(record['name'] == 'linux-firmware-marvell' for record in verified['packages']):
             raise Invalid('install cohort must include linux-firmware-marvell for Marvell Wi-Fi')
-        # A native replacement (patched portal) takes an Arch package's place on the target:
-        # that Arch package stays out of the media pool (the live root still has it), so the
-        # installer's Arch body never installs it and the native body meets no conflict.
+        # Leave replaced Arch packages out of the target pool to avoid Pacman conflicts.
         replaced = set()
         from native_apps_payload import replacement_names
         for report_path in (portal_build, greetd_build, keyring_build):

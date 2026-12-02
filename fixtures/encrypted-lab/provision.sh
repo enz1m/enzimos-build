@@ -31,7 +31,6 @@ udevadm settle --timeout=30
 esp=/dev/disk/by-id/virtio-enzimos-lab-target-part2
 crypt=/dev/disk/by-id/virtio-enzimos-lab-target-part3
 [[ -b $esp && -b $crypt ]]
-# Defaults are calibrated inside this VM; no forced iterations or reduced memory.
 cryptsetup luksFormat --type luks2 --pbkdf argon2id --batch-mode --key-file /payload/fixture-primary "$crypt"
 cryptsetup luksAddKey --pbkdf argon2id --key-file /payload/fixture-primary "$crypt" /payload/fixture-recovery
 cryptsetup luksDump "$crypt"

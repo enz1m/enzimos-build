@@ -46,15 +46,13 @@ if [[ $operation == refresh ]]; then
     GNUPGHOME=/run/lab-signing gpg --batch --yes --detach-sign --output /run/native-policy.pkg.tar.zst.sig /payload/native-policy.pkg.tar.zst
     GNUPGHOME=/run/lab-signing gpg --batch --export > /run/lab-signing-public.gpg
     fingerprint=$(GNUPGHOME=/run/lab-signing gpg --with-colons --list-keys | awk -F: '$1=="fpr" {print $10;exit}')
-    # Earlier sanitized public-certificate copies retained UID1000. This is a
-    # guest-only fixture repair; preserve trust bytes and restore root ownership.
+    # Restore root ownership of retained public certificates in the guest.
     chown -R root:root /target/etc/pacman.d/gnupg
     gpg --homedir /target/etc/pacman.d/gnupg --batch --no-autostart --import /run/lab-signing-public.gpg
     printf '%s:5:\n' "$fingerprint" | gpg --homedir /target/etc/pacman.d/gnupg --batch --no-autostart --import-ownertrust
     cp /payload/native-policy.pkg.tar.zst /run/native-policy.pkg.tar.zst
     pacman --root /target --config /payload/pacman-install.conf --gpgdir /target/etc/pacman.d/gnupg --noconfirm -U /run/native-policy.pkg.tar.zst
     cp /run/native-policy.pkg.tar.zst /run/native-policy.pkg.tar.zst.sig /mnt/fdn-control/
-    # Apply revised image defaults only in this explicit fixture refresh.
     chroot /target systemctl preset snapper-timeline.timer fstrim.timer
     mkdir -p /target/etc/systemd/system.conf.d
     printf '[Manager]\nDefaultDeviceTimeoutSec=300s\nDefaultTimeoutStartSec=300s\n' > /target/etc/systemd/system.conf.d/90-enzimos-lab.conf
@@ -98,7 +96,7 @@ cp -a /payload/public-keys/. /run/keys/
 chmod 700 /run/keys
 mapfile -t old_archives < /payload/old-package-files.txt
 pacman --root /target --config /payload/pacman-install.conf --gpgdir /run/keys --noconfirm --needed -U "${old_archives[@]}"
-# Generate ONLY a disposable package-signing fixture key inside the guest RAM.
+# The fixture signing key stays in guest RAM.
 mkdir -m700 /run/lab-signing
 GNUPGHOME=/run/lab-signing gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'enzimOS DISPOSABLE lab signing key' ed25519 sign 1d
 GNUPGHOME=/run/lab-signing gpg --batch --yes --detach-sign --output /run/native-policy.sig /payload/native-policy.pkg.tar.zst
@@ -118,7 +116,7 @@ cp /run/native-policy.pkg.tar.zst /run/native-policy.pkg.tar.zst.sig /mnt/fdn-co
 chmod 700 /mnt/fdn-authority /mnt/fdn-control
 mkdir -p /target/var/lib/enzimos-control
 mount -t btrfs -o subvol=fdn-control /dev/mapper/lab-root-crypt /target/var/lib/enzimos-control
-# Replace the previous lab cache with the mandatory independent current authority mount.
+# The test uses an independent package authority mount.
 mount -t btrfs -o subvol=fdn-authority /dev/mapper/lab-root-crypt /target/etc/pacman.d/gnupg
 uuid=$(blkid -s UUID -o value /dev/mapper/lab-root-crypt)
 esp_uuid=$(blkid -s UUID -o value /dev/disk/by-id/virtio-enzimos-lab-target-part2)

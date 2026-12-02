@@ -1,7 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""NAS backup over SMB entirely within this disposable guest: a Samba server in a
-guest-private network namespace, only fresh LAB credentials (D-124)."""
+"""Exercise NAS backup over SMB in a private guest network namespace."""
 import json
 import os
 from pathlib import Path
@@ -15,8 +14,6 @@ import backup_remote as remote
 BASE=Path('/run/remote-backup-lab');NS='enzimos-backup-server';ADDRESS='10.204.7.1'
 SHARE_PASSWORD=Path('/etc/enzimos/backup-remote.share-password')
 LAB_SHARE_PASSWORD='ENZIMOS-PUBLIC-LAB-SHARE-PASSWORD'
-# The guest image already carries smbclient and its libraries; if pacman reports a
-# missing dependency when the inputs are regenerated, extend this closed set.
 SAMBA_PACKAGES={'samba'}
 
 
@@ -122,9 +119,7 @@ def qualify(check,payload,candidate=46,retrieval=False,extra=None):
         # An extra flow that deliberately adds local points (explicit retrieval) re-baselines.
         if added.pop('local_points_added',False):before={row['id'] for row in backup.snapshots(backup.read_config())}
         if retrieval:
-            # A fresh remote-only fixture point avoids deleting/adopting any local
-            # backup. Closed full-source labels contain deliberately tiny lab data;
-            # this is transport/content retrieval, NOT a full-system restore proof.
+            # Label the small fixture as a whole-system point to exercise retrieval admission.
             sources=[Path('/backup-source')/name for name in ('system','home','boot','inventory')]
             for folder in sources:folder.mkdir(parents=True,exist_ok=True)
             sample=sources[1]/'enzimos-user/remote-file';sample.parent.mkdir();sample.write_bytes(b'REMOTE-ONLY-LAB-CONTENT\n')

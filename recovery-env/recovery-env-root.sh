@@ -1,13 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-# Initramfs: assemble the recovery environment at /sysroot from the ESP it
-# was booted from: systemd-boot names it in LoaderDevicePartUUID, or
-# enzimos.recovery_env=PARTUUID=... does. The root is RAM (tmpfs):
-# base.sfs (/etc, /var and the rest outside /usr) is copied into it, and
-# usr.sfs is mounted read-only at /usr. Nothing of the installed system is used.
-# An owner-signed entry carries both image digests on its signed command line.
-# Each image is hashed through the loop device that is then mounted, and a
-# mismatch stops the boot.
+# Build the RAM root from the boot ESP. Signed entries bind both loop-image digests.
 set -euo pipefail
 export PATH=/usr/bin
 base=/run/enzimos-recovery-env

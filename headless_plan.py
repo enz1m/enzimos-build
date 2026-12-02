@@ -50,13 +50,7 @@ DELIVERY = {'systemd-ukify', 'sbsigntools', 'efitools', 'sbctl',
 DESKTOP_PREVIEW = {'abseil-cpp', 'adwaita-cursors', 'aom', 'audit', 'brotli', 'bzip2', 'cairo', 'curl', 'dav1d', 'e2fsprogs', 'expat', 'file', 'fontconfig', 'freetype2', 'fribidi', 'gdk-pixbuf2', 'glib2', 'glibc', 'glslang', 'glycin', 'graphite', 'greetd', 'gst-plugins-base-libs', 'gstreamer', 'harfbuzz', 'highway', 'icu', 'keyutils', 'krb5', 'lcms2', 'libcanberra', 'libcap-ng', 'libdatrie', 'libde265', 'libdisplay-info', 'libdrm', 'libei', 'libelf', 'libevdev', 'libffi', 'libgcc', 'libglvnd', 'libgomp', 'libgudev', 'libheif', 'libidn2', 'libinput', 'libjpeg-turbo', 'libjxl', 'libnghttp2', 'libnghttp3', 'libngtcp2', 'libogg', 'libpng', 'libpsl', 'librsvg', 'libseccomp', 'libssh2', 'libstdc++', 'libthai', 'libtool', 'libunistring', 'libunwind', 'libvorbis', 'libwacom', 'libwebp', 'libx11', 'libxau', 'libxcb', 'libxcursor', 'libxdmcp', 'libxext', 'libxfixes', 'libxkbcommon', 'libxml2', 'libxrender', 'libzip', 'lua', 'lua54', 'mesa', 'mtdev', 'muparser', 'ncurses', 'noto-fonts', 'noto-fonts-emoji', 'openh264', 'openssl', 'orc', 'pam', 'pango', 'pcre2', 'pixman', 're2', 'readline', 'seatd', 'spirv-tools', 'swaylock', 'systemd-libs', 'tdb', 'tomlplusplus', 'ttf-dejavu', 'util-linux-libs', 'vulkan-swrast', 'wayland', 'wl-clipboard', 'x264', 'x265', 'xcb-util-errors', 'xcb-util-wm', 'xdg-desktop-portal', 'xdg-user-dirs', 'xkeyboard-config', 'xorg-xwayland', 'xz', 'zlib', 'zstd'}
 
 
-# Everyday devices use existing desktop services and never run sharing servers.
-# WireGuard is native to NetworkManager. Drives, phones and network shares go
-# through enzimos-mount  whose narrow root service makes the kernel SMB
-# and NFS mounts; these are the helpers it drives (GVfs's SMB/MTP backends are
-# not installed: they would compete for the same phones and shares). GVfs is
-# not installed at all: any GIO program touching files would start gvfsd and
-# its FUSE bridge for the rest of the session; local trash works without it.
+# Exclude GVfs backends that would compete with enzimos-mount for devices and shares.
 EVERYDAY_DEVICES = {'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'avahi',
                     'openssh', 'fuse3', 'sshfs', 'smbclient', 'nfs-utils', 'rclone', 'libmtp',
                     'ifuse', 'libimobiledevice', 'usbmuxd',

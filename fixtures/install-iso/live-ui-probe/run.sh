@@ -1,7 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-# DIAGNOSTIC payload: run the live medium's graphical-installer unit (root kiosk on tty1)
-# on an installed system and copy its journal to the serial console. Demo mode only.
+# Run the installer in demo mode and copy its journal to the serial console.
 set -uo pipefail
 here=$(dirname "$0")
 if [[ -f $here/enzimos-installer ]]; then

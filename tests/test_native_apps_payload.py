@@ -190,10 +190,7 @@ class NativePayload(unittest.TestCase):
                 with self.assertRaises(ValueError): stage(self.fixture(root,case=case),media,'store')
                 self.assertEqual(list(media.iterdir()),[])
 
-    # A package enables its own timer with a relative link and nothing else.
-    # A package enables only its own timer, or its own user service with the
-    # enzUI session, through a relative link; never another unit or target.
-    # Sabotage: return True from enabling_link.
+    # Enablement links may target only the package's own units.
     def test_a_package_may_enable_only_its_own_timer(self):
         for case, allowed in (('timer-link', True), ('session-link', True), ('system-service-link', True),
                               ('foreign-link', False), ('default-target-link', False)):
@@ -205,9 +202,7 @@ class NativePayload(unittest.TestCase):
                     with self.assertRaises(ValueError): stage(self.fixture(root,case=case),media,'store')
                     self.assertEqual(list(media.iterdir()),[])
 
-    # The icon theme is data: theme aliases are relative links to drawings it carries,
-    # and nothing in it is executable.
-    # Sabotage: return True from theme_link.
+    # Theme aliases must stay within the shipped icon tree.
     def test_icon_theme_is_data_with_aliases_inside_the_theme(self):
         for case, allowed in (('theme-link', True), ('theme-dir-link', True), ('theme-escape-link', False),
                               ('theme-missing-link', False), ('theme-executable', False), ('timer-link', False)):
