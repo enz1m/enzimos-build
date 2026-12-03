@@ -29,11 +29,12 @@ done
 inventory=$(pacman -Q | sha256sum)
 inventory=${inventory%% *}
 images=(vmlinuz initrd.img base.sfs usr.sfs)
-# These four names belong to this publisher. Recover an earlier cut under the
-# same lock before calculating free space.
+# Recover staging owned by this publisher under the same lock before
+# calculating free space.
 for name in "${images[@]}"; do
     [[ ! -e $dst/.$name.new ]] || unlink "$dst/.$name.new"
 done
+[[ ! -e $entry.new ]] || unlink "$entry.new"
 publish_entry() {
     if [[ -e $secure ]]; then
         /usr/lib/enzimos-native/enzimos-policy secure-boot recovery-entries
@@ -49,6 +50,7 @@ cleanup() {
     for name in "${changed[@]}"; do
         rm -f -- "$dst/.$name.new" || true
     done
+    rm -f -- "$entry.new" || true
     [[ $work == "$state"/build.* ]] && find "$work" -xdev -depth -delete
 }
 trap cleanup EXIT
