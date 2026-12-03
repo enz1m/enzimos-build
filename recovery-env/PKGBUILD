@@ -15,7 +15,7 @@ source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
         'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc' 'recovery-initrd-compress')
 sha256sums=(
   '3e832e9108a9a30422cb1d05f9db62126ca7ea7b40e4a1dc9182608b20f30bbf'
-  '3255d78e30e02ebd7814685f886c1d5eb64f743130f189883fbd86e7fe5969ac'
+  '1d732026be4fca62ce03bbd6d3ac238d2b5cba207f71e048126a975251afef25'
   '038194f686dac012fd22eeac60356e394ca5da1ada1997b1e90646c9e0c64447'
   '52c0464bfe7d59c4b02d9c517688737b1aa791c14623bcd1df652da0e6c6ffc7'
   '16665bb087d1c6089d855700f097dbe97bba0c4e41f8125ef058708cf6a7fba9'

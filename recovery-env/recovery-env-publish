@@ -29,6 +29,11 @@ done
 inventory=$(pacman -Q | sha256sum)
 inventory=${inventory%% *}
 images=(vmlinuz initrd.img base.sfs usr.sfs)
+# These four names belong to this publisher. Recover an earlier cut under the
+# same lock before calculating free space.
+for name in "${images[@]}"; do
+    [[ ! -e $dst/.$name.new ]] || unlink "$dst/.$name.new"
+done
 publish_entry() {
     if [[ -e $secure ]]; then
         /usr/lib/enzimos-native/enzimos-policy secure-boot recovery-entries
@@ -52,11 +57,25 @@ unshare --mount --propagation private env -i PATH=/usr/bin LANG=C.UTF-8 TZ=UTC \
     "$data/build-from-system.py" "$work/root" "$work/images" "$dst" "$state/artifacts.json"
 current=$(pacman -Q | sha256sum)
 [[ ${current%% *} == "$inventory" && ! -e /var/lib/pacman/db.lck ]]
+pending=()
+needed=0
 for name in "${images[@]}"; do
     if [[ -f $work/images/$name ]] && ! cmp -s "$work/images/$name" "$dst/$name"; then
-        changed+=("$name")
-        cp "$work/images/$name" "$dst/.$name.new"
+        pending+=("$name")
+        bytes=$(stat -c %s "$work/images/$name")
+        needed=$((needed + bytes))
     fi
+done
+if (( needed )); then
+    free=$(df -B1 --output=avail "$dst" | tail -n 1)
+    if (( free < needed + 1048576 )); then
+        printf 'Recovery publication needs %s bytes for a second copy, with %s available on the ESP.\n' "$needed" "$free" >&2
+        exit 1
+    fi
+fi
+for name in "${pending[@]}"; do
+    changed+=("$name")
+    cp "$work/images/$name" "$dst/.$name.new"
 done
 if (( ${#changed[@]} )); then
     sync -f "$dst"
