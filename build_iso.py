@@ -83,9 +83,10 @@ INSIDE = Path('/work')
 
 # Raise both minimums together. The layout must identify the installer revision.
 MINIMUM_INSTALLER = '0.2.3-18'
-MINIMUM_LAYOUT = '0.1.0-22'
+MINIMUM_LAYOUT = '0.1.0-23'
 INSTALLER_RECEIPT = 'usr/share/enzimos/rust-candidates/installer/build.json'
 LAYOUT_REVISIONS = 'usr/share/enzimos-iso/runtime-layout/source-revisions.json'
+PACKAGES_RECEIPT = 'usr/share/enzimos/rust-candidates/packages/build.json'
 
 
 def log(message):
@@ -400,7 +401,8 @@ def enzimos_packages(work, base_url):
         verify_detached(key, ENZIMOS_KEY, path.with_name(path.name + '.sig'), path)
         result[name] = {'path': str(path), **record}
     require_paired_layout(Path(result['enzimos-rust-installer']['path']),
-                          Path(result['enzimos-iso-runtime-layout']['path']))
+                          Path(result['enzimos-iso-runtime-layout']['path']),
+                          Path(result['enzimos-rust-packages']['path']))
     (work / 'enzimos-packages.json').write_text(json.dumps(result, indent=2) + '\n')
     return result
 
@@ -409,12 +411,18 @@ def package_member(package, member):
     return json.loads(run('bsdtar', '-xOf', package, member, capture_output=True).stdout)
 
 
-def require_paired_layout(installer, layout):
-    """Require the runtime layout and installer to use the same source revision."""
+def require_paired_layout(installer, layout, packages):
+    """Require the runtime layout to match the installer and Rust packages source revisions."""
+    revisions = package_member(layout, LAYOUT_REVISIONS)
     revision = package_member(installer, INSTALLER_RECEIPT)['source_heads']['enzimos-installer']['local']
-    recorded = package_member(layout, LAYOUT_REVISIONS).get('enzimos-installer')
+    recorded = revisions.get('enzimos-installer')
     if recorded != revision:
         raise SystemExit(f'{layout.name} records installer {recorded}, but {installer.name} was built from '
+                         f'{revision}; rebuild the runtime layout from that revision and raise MINIMUM_LAYOUT')
+    revision = package_member(packages, PACKAGES_RECEIPT)['revision']
+    recorded = revisions.get('enzimos-packages')
+    if recorded != revision:
+        raise SystemExit(f'{layout.name} records packages {recorded}, but {packages.name} was built from '
                          f'{revision}; rebuild the runtime layout from that revision and raise MINIMUM_LAYOUT')
 
 
