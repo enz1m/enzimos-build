@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 [Unit]
 Description=Build and publish the independent enzimOS Recovery environment
+ConditionKernelCommandLine=!enzimos.live-preview=1
 ConditionPathExists=/boot/loader/entries
 RequiresMountsFor=/boot
 After=local-fs.target enzimos-recovery-image.service
