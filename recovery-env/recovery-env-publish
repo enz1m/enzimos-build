@@ -38,7 +38,12 @@ publish_entry() {
     fi
 }
 work=$(mktemp -d "$state/build.XXXXXXXX")
+changed=()
 cleanup() {
+    local name
+    for name in "${changed[@]}"; do
+        rm -f -- "$dst/.$name.new" || true
+    done
     [[ $work == "$state"/build.* ]] && find "$work" -xdev -depth -delete
 }
 trap cleanup EXIT
@@ -47,11 +52,10 @@ unshare --mount --propagation private env -i PATH=/usr/bin LANG=C.UTF-8 TZ=UTC \
     "$data/build-from-system.py" "$work/root" "$work/images" "$dst" "$state/artifacts.json"
 current=$(pacman -Q | sha256sum)
 [[ ${current%% *} == "$inventory" && ! -e /var/lib/pacman/db.lck ]]
-changed=()
 for name in "${images[@]}"; do
     if [[ -f $work/images/$name ]] && ! cmp -s "$work/images/$name" "$dst/$name"; then
-        cp "$work/images/$name" "$dst/.$name.new"
         changed+=("$name")
+        cp "$work/images/$name" "$dst/.$name.new"
     fi
 done
 if (( ${#changed[@]} )); then
