@@ -71,7 +71,7 @@ COMPONENTS = (
     'enzimos-llama-vulkan', 'enzimos-whisper-cpu', 'enzimos-sherpa-onnx-cpu', 'enzimos-streaming-speech',
     'enzimos-files', 'enzimos-text', 'enzimos-terminal', 'enzimos-store',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
-    'enzimos-desktop-runtime', 'enzimos-iso-runtime-layout',
+    'enzimos-desktop-runtime', 'enzimos-iso-runtime-layout', 'pacman',
 )
 SURFACE_TOUCH = 'enzimos-ipts-dkms'
 SURFACE_ARCH = ('dkms', 'linux-headers', 'linux-lts-headers')
@@ -564,6 +564,9 @@ def prepare_system_image(work, components, *, fast=False):
     base, _ = partition(records)
     for name in printing_replacements(base, components):
         del base[name]
+    if vercmp(components['pacman']['version'], base['pacman']['version']) < 0:
+        raise ValueError('the enzimOS pacman must cover the verified Arch pacman version')
+    del base['pacman']
     native = {name: record for name, record in components.items()
               if name not in ('enzimos-iso-runtime-layout', SURFACE_TOUCH)}
     image = work / 'build/system-image'
