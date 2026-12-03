@@ -22,21 +22,8 @@ top=/run/enzimos/recovery-top
 install -d -m 0700 /run/enzimos "$top" /var/lib/enzimos-control
 mkdir -p "$installed/root" /boot
 mount -t vfat -o ro,nodev,nosuid,noexec "$esp" /boot || exit 1
-# Authenticating the factory root after a rolling update could import obsolete administrator credentials.
-entry=$(awk '$1=="default" && NF==2 {print $2}' /boot/loader/loader.conf)
-[[ $entry =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,79}[.]conf$ ]] || exit 1
-options=$(awk '$1=="options" {print}' "/boot/loader/entries/$entry")
-read -r -a words <<< "$options"
-root_subvol=
-for word in "${words[@]}"; do
-    [[ $word == rootflags=* ]] || continue
-    IFS=, read -r -a flags <<< "${word#rootflags=}"
-    for flag in "${flags[@]}"; do
-        [[ $flag == subvol=* ]] || continue
-        [[ -z $root_subvol ]] || exit 1
-        root_subvol=${flag#subvol=}
-    done
-done
+# Use the same boot selection as the restore policy before importing administrators.
+root_subvol=$(/usr/lib/enzimos-native/enzimos-live-gate recovery-default-root) || exit 1
 [[ $root_subvol =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,80}$ ]] || exit 1
 mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvolid=5 "$device" "$top" || exit 1
 mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol="$root_subvol" "$device" "$installed/root" || exit 1
