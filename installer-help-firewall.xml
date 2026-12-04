@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policy target="CONTINUE" priority="-100">
+  <short>Installer remote help</short>
+  <description>Permit private and link-local peers to reach the live installer’s optional help listeners.</description>
+  <ingress-zone name="ANY"/>
+  <egress-zone name="HOST"/>
+  <rule family="ipv4"><source address="10.0.0.0/8"/><port port="22" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="10.0.0.0/8"/><port port="2222" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="10.0.0.0/8"/><port port="5900" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="172.16.0.0/12"/><port port="22" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="172.16.0.0/12"/><port port="2222" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="172.16.0.0/12"/><port port="5900" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="192.168.0.0/16"/><port port="22" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="192.168.0.0/16"/><port port="2222" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="192.168.0.0/16"/><port port="5900" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="169.254.0.0/16"/><port port="22" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="169.254.0.0/16"/><port port="2222" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="169.254.0.0/16"/><port port="5900" protocol="tcp"/><accept/></rule>
+  <rule family="ipv6"><source address="fd00::/8"/><port port="22" protocol="tcp"/><accept/></rule>
+  <rule family="ipv6"><source address="fd00::/8"/><port port="2222" protocol="tcp"/><accept/></rule>
+  <rule family="ipv6"><source address="fd00::/8"/><port port="5900" protocol="tcp"/><accept/></rule>
+  <rule family="ipv6"><source address="fe80::/10"/><port port="22" protocol="tcp"/><accept/></rule>
+  <rule family="ipv6"><source address="fe80::/10"/><port port="2222" protocol="tcp"/><accept/></rule>
+  <rule family="ipv6"><source address="fe80::/10"/><port port="5900" protocol="tcp"/><accept/></rule>
+</policy>

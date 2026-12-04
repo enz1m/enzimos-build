@@ -35,6 +35,7 @@ OFFICIAL_FLATPAK_MEDIA = 'PASS-official-flatpak-media'
 ENZIMOS_DESCRIPTOR_SHA256 = 'd9628aee0aaca7826c9410719b1d72daefe9d55ffc9a813c831b7ff7979c89ff'
 # Bound assembly even when the offline cohort includes models and recovery images.
 MAX_ISO = 12*1024**3
+LIVE_FIREWALL_POLICY = 'etc/firewalld/policies/enzInstallerHelp.xml'
 # Installer files placed in the live root (source name -> path in the root).
 LIVE_FILES = {'enzimos-install.sh': 'usr/lib/enzimos-installer/enzimos-install.sh',
               'live-select.sh': 'usr/lib/enzimos-installer/live-select.sh',
@@ -146,6 +147,9 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
                      '-d', work/'root', system_image/'live.sfs'], out, 'live-tools-root', 1800)
         run_command(fake(LIVE_SETUP, False), out, 'live-root', 1800)
     root = work/'root'
+    policy = root / LIVE_FIREWALL_POLICY
+    policy.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(Path(__file__).with_name('installer-help-firewall.xml'), policy)
     modules = [d for d in (root/'usr/lib/modules').iterdir() if (d/'pkgbase').is_file() and (d/'pkgbase').read_text().strip() == 'linux']
     if len(modules) != 1:raise Invalid('exactly one live kernel expected')
     kver = modules[0].name
@@ -170,6 +174,7 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
         if dev_access.key() is not None:
             raise Invalid('shared image media do not include developer login access')
         overlay = set(LIVE_FILES.values()) | {
+            LIVE_FIREWALL_POLICY,
             'usr/lib/enzimos-installer/VERSION', 'etc/fstab', 'etc/hostname', 'etc/locale.conf',
             'etc/os-release', 'etc/localtime', 'etc/resolv.conf', 'etc/plymouth/plymouthd.conf',
             'etc/systemd/system/default.target', 'etc/systemd/user/xdg-desktop-portal.service',
