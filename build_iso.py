@@ -82,8 +82,8 @@ INSIDE = Path('/work')
 
 
 # Raise both minimums together. The layout must identify the installer revision.
-MINIMUM_INSTALLER = '0.2.3-20'
-MINIMUM_LAYOUT = '0.1.0-25'
+MINIMUM_INSTALLER = '0.2.3-21'
+MINIMUM_LAYOUT = '0.1.0-26'
 INSTALLER_RECEIPT = 'usr/share/enzimos/rust-candidates/installer/build.json'
 LAYOUT_REVISIONS = 'usr/share/enzimos-iso/runtime-layout/source-revisions.json'
 PACKAGES_RECEIPT = 'usr/share/enzimos/rust-candidates/packages/build.json'

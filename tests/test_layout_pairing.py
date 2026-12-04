@@ -7,6 +7,7 @@ import unittest
 
 from build_iso import INSTALLER_RECEIPT, LAYOUT_REVISIONS, PACKAGES_RECEIPT, require_paired_layout
 
+from stage_runtime_layout import git, stage
 
 def package(directory, name, member, body):
     root = directory / name
@@ -28,6 +29,39 @@ class LayoutPairingTest(unittest.TestCase):
         layout = package(self.directory, 'layout', LAYOUT_REVISIONS,
                          {'enzimos-installer': 'b' * 40, 'enzimos-packages': 'c' * 40})
         require_paired_layout(self.installer, layout, self.packages)
+
+    def test_staged_layout_uses_both_current_payloads_and_passes_production_pairing(self):
+        layout = self.directory / 'stage' / Path(LAYOUT_REVISIONS).parent
+        layout.mkdir(parents=True)
+        (layout / 'source-revisions.json').write_text(json.dumps({
+            'enzimos-installer': 'a' * 40, 'enzimos-packages': 'a' * 40,
+        }))
+        sources = []
+        revisions = []
+        for name in ('enzimos-installer', 'enzimos-packages'):
+            source = self.directory / name
+            source.mkdir()
+            git(source, 'init', '-q')
+            (source / 'payload').write_text(name)
+            git(source, 'add', 'payload')
+            git(source, '-c', 'user.name=Layout Test', '-c', 'user.email=test@example.invalid',
+                '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture payload')
+            previous = layout / name
+            previous.mkdir()
+            (previous / 'payload').write_text('previous payload')
+            sources.append(source)
+            revisions.append(git(source, 'rev-parse', 'HEAD'))
+
+        stage(layout, *sources)
+        for source in sources:
+            self.assertEqual((layout / source.name / 'payload').read_text(), source.name)
+        archive = self.directory / 'rebuilt.pkg.tar.zst'
+        subprocess.run(['bsdtar', '-cf', archive, '--zstd', '-C', self.directory / 'stage', 'usr'], check=True)
+        installer = package(self.directory, 'rebuilt-installer', INSTALLER_RECEIPT,
+                            {'source_heads': {'enzimos-installer': {'local': revisions[0], 'clean': True}}})
+        packages = package(self.directory, 'rebuilt-packages', PACKAGES_RECEIPT,
+                           {'revision': revisions[1]})
+        require_paired_layout(installer, archive, packages)
 
     def test_refuses_layout_left_on_an_earlier_installer_revision(self):
         layout = package(self.directory, 'layout', LAYOUT_REVISIONS,
