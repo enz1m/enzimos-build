@@ -35,7 +35,7 @@ ROOTS = [
 COMPOSITOR = re.compile(r"^depends=\((.*)\)$", re.M)
 EXTRA_COMPOSITOR = ['tomlplusplus', 'libheif', 'libjxl', 'gdk-pixbuf2', 'libei', 'xcb-util-errors', 'xcb-util-wm']
 # Never in the environment: it has no desktop, apps, Flatpak or AI.
-EXCLUDE = re.compile(r'^(nvidia.*|linux-lts.*|linux-firmware-nvidia|flatpak.*|lib32-.*)$')
+EXCLUDE = re.compile(r'^(nvidia.*|linux-lts.*|linux-firmware-nvidia|flatpak.*|lib32-.*|enzimos-desktop-runtime)$')
 # Recovery screen files the desktop stage carries (tools/stage_boot_recovery.py).
 STAGED = ['usr/bin/enzimos-recovery', 'usr/bin/enzimos-recovery-session',
           'usr/lib/enzimos-recovery-compositor', 'usr/share/enzimos-recovery',

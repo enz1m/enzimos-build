@@ -89,7 +89,9 @@ def recovery_members():
     while queue:
         dependency = bare(queue.popleft())
         name = dependency if dependency in packages else provides[dependency]
-        if name in chosen:
+        # Packaged greetd depends on the desktop greeter. Recovery launches
+        # its own kiosk from the explicitly staged desktop paths below.
+        if name == 'enzimos-desktop-runtime' or name in chosen:
             continue
         chosen.add(name)
         entry, dependencies = packages[name]
