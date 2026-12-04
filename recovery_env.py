@@ -202,7 +202,9 @@ def build(package_folders, desktop, output, fast=False, recovery_build=None, rel
 set -euo pipefail
 mkdir -m 0755 /work/root
 while read -r archive; do
-    bsdtar -xpf "$archive" -C /work/root --numeric-owner --exclude .PKGINFO --exclude .BUILDINFO --exclude .MTREE --exclude .INSTALL --exclude .CHANGELOG
+    bsdtar -xpf "$archive" -C /work/root --numeric-owner --exclude .PKGINFO --exclude .BUILDINFO --exclude .MTREE --exclude .INSTALL --exclude .CHANGELOG \
+        --exclude 'usr/lib/systemd/system/greetd.service.d' \
+        --exclude 'usr/lib/systemd/system/greetd.service.d/*'
 done < /work/packages.txt
 '''
     binds = []

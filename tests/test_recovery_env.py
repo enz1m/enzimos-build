@@ -44,6 +44,14 @@ class RecoveryEnvironmentSources(unittest.TestCase):
         self.assertNotIn('ro,loop', script)
 
 
+    def test_kiosk_keeps_greetd_without_desktop_overrides(self):
+        env = runpy.run_path(str(recovery_env.LOCAL_ENV/'build-from-system.py'))
+        member = env['kiosk_member']
+        self.assertTrue(member(Path('usr/lib/systemd/system/greetd.service')))
+        self.assertTrue(member(Path('usr/lib/pam.d/greetd')))
+        self.assertFalse(member(Path('usr/lib/systemd/system/greetd.service.d/30-recovery.conf')))
+        self.assertFalse(member(Path('usr/lib/systemd/system/greetd.service.d/autologin.conf')))
+
     def test_squashfs_key_tracks_contents_metadata_and_build_provider(self):
         env = runpy.run_path(str(recovery_env.LOCAL_ENV/'build-from-system.py'))
         with tempfile.TemporaryDirectory() as work:

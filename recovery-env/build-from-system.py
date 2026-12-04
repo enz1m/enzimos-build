@@ -245,11 +245,26 @@ def build_initrd(root, output, published, previous, kernel):
         shutil.rmtree(scratch)
 
 
+def kiosk_member(path):
+    # The installed greetd overrides select the desktop-generated PAM and command.
+    return Path('usr/lib/systemd/system/greetd.service.d') not in (path, *path.parents)
+
+
+def check_linkage(root, *programs, library_path=None):
+    command = ['chroot', root, '/usr/bin/env', 'LC_ALL=C']
+    if library_path is not None:
+        command.append(f'LD_LIBRARY_PATH={library_path}')
+    linked = subprocess.check_output([*command, '/usr/bin/ldd', *programs], text=True)
+    missing = [line.strip() for line in linked.splitlines() if '=> not found' in line]
+    if missing:
+        raise ValueError(f'missing recovery runtime dependencies: {", ".join(missing)}')
+
+
 def build(root, output, published, receipt):
     root.mkdir(mode=0o755)
     for member in recovery_members():
         # Kernel-owned module links may be dangling until DKMS installs headers.
-        if (Path('/') / member).exists() or (Path('/') / member).is_symlink():
+        if kiosk_member(member) and ((Path('/') / member).exists() or (Path('/') / member).is_symlink()):
             copy_member(root, member)
     for name in DESKTOP_PATHS:
         source = Path('/') / name
@@ -293,13 +308,9 @@ def build(root, output, published, receipt):
     run('systemd-sysusers', '--root', root)
     run('systemd-hwdb', '--root', root, '--usr', 'update')
     compositor = '/usr/lib/enzimos-recovery-compositor'
-    linked = subprocess.check_output(
-        ['chroot', root, '/usr/bin/env', 'LC_ALL=C', f'LD_LIBRARY_PATH={compositor}/prefix/lib',
-         '/usr/bin/ldd', f'{compositor}/hyprland-current-build/enz-hyprland',
-         '/usr/bin/enzimos-recovery'], text=True)
-    missing = [line.strip() for line in linked.splitlines() if '=> not found' in line]
-    if missing:
-        raise ValueError(f'missing recovery runtime dependencies: {", ".join(missing)}')
+    check_linkage(root, '/usr/bin/greetd')
+    check_linkage(root, f'{compositor}/hyprland-current-build/enz-hyprland',
+                  '/usr/bin/enzimos-recovery', library_path=f'{compositor}/prefix/lib')
     kernels = [path for path in (root/'usr/lib/modules').iterdir()
                if (path/'pkgbase').is_file() and (path/'pkgbase').read_text().strip() == 'linux']
     kernel, = kernels
