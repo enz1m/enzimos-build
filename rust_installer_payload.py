@@ -12,6 +12,7 @@ PREFIX = 'usr/lib/enzimos-installer/'
 BINARIES = {'enzimos-installer': PREFIX + 'enzimos-installer-native',
             'enzimos-installer-package-worker': PREFIX + 'enzimos-installer-package-worker'}
 WRAPPERS = {PREFIX + 'ui-' + name + '.sh' for name in ('install', 'network', 'partition')}
+REMOTE_HELP = PREFIX + 'ui-remote.sh'
 MANIFEST = 'usr/share/enzimos/rust-candidates/installer/build.json'
 LICENSE = 'usr/share/licenses/enzimos-rust-installer/LICENSE'
 
@@ -21,15 +22,16 @@ def stage(summary_path, output, installer):
     record = summary.get('packages', {}).get('installer', {})
     if (summary.get('result') != 'PASS' or record.get('package_name') != 'enzimos-rust-installer'
             or record.get('automatic_activation') is not False or record.get('elf_count') != 2
-            or record.get('resource_count') != 3):
+            or record.get('resource_count') not in (len(WRAPPERS), len(WRAPPERS) + 1)):
         raise Invalid('reviewed paired native installer package required')
+    resources = WRAPPERS | {REMOTE_HELP} if record['resource_count'] > len(WRAPPERS) else WRAPPERS
     package = runtime_archive(summary_path, record['package'])
     if package.is_symlink() or not package.is_file() or not 0 < package.stat().st_size <= 64 * 1024**2:
         raise Invalid('bounded native installer package required')
     with package.open('rb') as stream:
         if hashlib.file_digest(stream, 'sha256').hexdigest() != record['sha256']:
             raise Invalid('native installer package digest mismatch')
-    expected = set(BINARIES.values()) | WRAPPERS | {MANIFEST, LICENSE}
+    expected = set(BINARIES.values()) | resources | {MANIFEST, LICENSE}
     files = {}; seen = set(); total = 0; info = None
     with tarfile.open(package, 'r|zst') as archive:
         for member in archive:
@@ -57,18 +59,21 @@ def stage(summary_path, output, installer):
             raise Invalid('native installer package identity mismatch')
     binding = json.loads(files[MANIFEST][0])
     if (binding.get('component') != 'installer' or binding.get('automatic_activation') is not False
-            or binding.get('production_cutover') is not False):
+            or binding.get('production_cutover') is not False
+            or set(binding.get('resources', {})) != resources):
         raise Invalid('native installer build binding required')
     for name, path in BINARIES.items():
         data, mode = files[path]
         artifact = binding['artifacts'][name]
         if mode != 0o755 or not data.startswith(b'\x7fELF') or len(data) != artifact['bytes'] or hashlib.sha256(data).hexdigest() != artifact['sha256']:
             raise Invalid('paired native installer ELF mismatch')
-    for path in WRAPPERS:
+    for path in resources:
         data, mode = files[path]
         resource = binding['resources'][path]
-        if (mode != 0o755 or resource['mode'] != mode or hashlib.sha256(data).hexdigest() != resource['sha256']
-                or data != (Path(installer).parent / 'packaging/rust/live' / Path(path).stem).read_bytes()):
+        if mode != 0o755 or resource['mode'] != mode or hashlib.sha256(data).hexdigest() != resource['sha256']:
+            raise Invalid('native installer resource binding')
+        # The runtime archive is the only copy of the remote-help helper on the media.
+        if path in WRAPPERS and data != (Path(installer).parent / 'packaging/rust/live' / Path(path).stem).read_bytes():
             raise Invalid('live wrappers differ from admitted native installer package')
     if any(files[p][1] != 0o644 for p in (MANIFEST, LICENSE)):
         raise Invalid('native installer metadata permissions')
