@@ -4,89 +4,185 @@ set -euo pipefail
 export PATH=/usr/bin
 esp=/boot
 data=/usr/lib/enzimos/recovery-env
-dst=$esp/enzimos/recovery-env
+root=$esp/enzimos/recovery-env
 entry=$esp/loader/entries/enzimos-recovery-env.conf
+previous=$esp/loader/entries/enzimos-recovery-env-previous.conf
 state=/var/lib/enzimos/recovery-env
 secure=/var/lib/enzimos-control/secure-boot/config.json
+policy=/usr/lib/enzimos-native/enzimos-policy
+db_lock=/var/lib/pacman/db.lck
 [[ -d $esp/loader/entries ]] || exit 0
 
-if [[ ${1:-} == --schedule ]]; then
-    if [[ -d /run/systemd/system ]]; then
-        systemctl --no-block start enzimos-recovery-env-publish.service
-    fi
-    exit 0
-fi
+case ${1:-} in
+    --schedule)
+        if [[ -d /run/systemd/system ]]; then
+            systemctl --no-block start enzimos-recovery-env-publish.service
+        fi
+        exit 0
+        ;;
+    --retry-space)
+        if [[ $(systemctl show -p ExecMainStatus --value enzimos-recovery-env-publish.service) == 78 ]]; then
+            systemctl --no-block start enzimos-recovery-env-publish.service
+        fi
+        exit 0
+        ;;
+esac
 [[ $# == 0 ]]
 
 install -d -m0700 "$state"
 exec 9>"$state/lock"
 flock 9
-for attempt in {1..120}; do
-    [[ -e /var/lib/pacman/db.lck ]] || break
+for _ in {1..120}; do
+    [[ -e $db_lock ]] || break
     sleep 1
 done
-[[ ! -e /var/lib/pacman/db.lck ]]
+[[ ! -e $db_lock ]]
 inventory=$(pacman -Q | sha256sum)
 inventory=${inventory%% *}
+recheck_inventory() {
+    local current
+    current=$(pacman -Q | sha256sum)
+    [[ ${current%% *} == "$inventory" && ! -e $db_lock ]]
+}
+
 images=(vmlinuz initrd.img base.sfs usr.sfs)
-# Recover staging owned by this publisher under the same lock before
-# calculating free space.
-for name in "${images[@]}"; do
-    [[ ! -e $dst/.$name.new ]] || unlink "$dst/.$name.new"
-done
-[[ ! -e $entry.new ]] || unlink "$entry.new"
-publish_entry() {
+entry_slot() {
+    local file=$1 path uki slot dir name
+    [[ -s $file ]] || return 1
+    path=$(sed -nE 's/^(# enzimos-source-)?linux[[:space:]]+([^[:space:]]+)[[:space:]]*$/\2/p' "$file")
+    case $path in
+        /enzimos/recovery-env/vmlinuz) slot=legacy; dir=$root ;;
+        /enzimos/recovery-env-a/vmlinuz) slot=a; dir=$root-a ;;
+        /enzimos/recovery-env-b/vmlinuz) slot=b; dir=$root-b ;;
+        *) return 1 ;;
+    esac
     if [[ -e $secure ]]; then
-        /usr/lib/enzimos-native/enzimos-policy secure-boot recovery-entries
-    elif ! cmp -s "$data/enzimos-recovery-env.conf" "$entry"; then
-        cp "$data/enzimos-recovery-env.conf" "$entry.new"
-        mv -f "$entry.new" "$entry"
+        uki=$(sed -nE 's/^uki[[:space:]]+([^[:space:]]+)[[:space:]]*$/\1/p' "$file")
+        [[ $uki =~ ^/enzimos/secure-boot/[0-9a-f]{64}\.efi$ && -s $esp$uki ]] || return 1
     fi
+    for name in "${images[@]}"; do
+        [[ -s $dir/$name ]] || return 1
+    done
+    printf '%s\n' "$slot"
 }
+
+if [[ -f $previous && ! -s $previous ]]; then
+    unlink "$previous"
+    sync -f "$esp"
+fi
+published=$(entry_slot "$previous" || entry_slot "$entry" || true)
+if [[ -s $previous ]]; then
+    [[ -n $published ]]
+    "$policy" secure-boot recovery-entries --slot "$published"
+fi
+case $published in
+    a) src=$root-a; slot=b ;;
+    b) src=$root-b; slot=a ;;
+    *) src=$root; slot=a ;;
+esac
+dst=$root-$slot
+
+clear_slot() {
+    local dir=$1 name result path=${1#"$esp"}
+    local -a entries
+    shopt -s nullglob
+    entries=("$esp"/loader/entries/*.conf)
+    shopt -u nullglob
+    [[ -d $dir ]] || return 0
+    if [[ -f $esp/limine/limine.conf ]]; then
+        entries+=("$esp/limine/limine.conf")
+    fi
+    if (( ${#entries[@]} )); then
+        if grep -iF -- "$path/" "${entries[@]}" >/dev/null; then
+            printf 'Recovery path is still referenced by a boot entry: %s\n' "$path" >&2
+            return 1
+        else
+            result=$?
+            (( result == 1 )) || return "$result"
+        fi
+    fi
+    for name in "${images[@]}"; do
+        [[ ! -e $dir/$name ]] || unlink "$dir/$name"
+        [[ ! -e $dir/.$name.new ]] || unlink "$dir/.$name.new"
+    done
+    rmdir "$dir"
+    sync -f "$esp"
+}
+
 work=$(mktemp -d "$state/build.XXXXXXXX")
-changed=()
-cleanup() {
-    local name
-    for name in "${changed[@]}"; do
-        rm -f -- "$dst/.$name.new" || true
-    done
-    rm -f -- "$entry.new" || true
-    [[ $work == "$state"/build.* ]] && find "$work" -xdev -depth -delete
-}
-trap cleanup EXIT
-mkdir -p "$work/images" "$dst"
+trap 'find "$work" -xdev -depth -delete' EXIT
+mkdir "$work/images"
 unshare --mount --propagation private env -i PATH=/usr/bin LANG=C.UTF-8 TZ=UTC \
-    "$data/build-from-system.py" "$work/root" "$work/images" "$dst" "$state/artifacts.json"
-current=$(pacman -Q | sha256sum)
-[[ ${current%% *} == "$inventory" && ! -e /var/lib/pacman/db.lck ]]
-pending=()
-needed=0
+    "$data/build-from-system.py" "$work/root" "$work/images" "$src" "$state/artifacts.json"
+recheck_inventory
+
+sources=()
+changed=false
 for name in "${images[@]}"; do
-    if [[ -f $work/images/$name ]] && ! cmp -s "$work/images/$name" "$dst/$name"; then
-        pending+=("$name")
-        bytes=$(stat -c %s "$work/images/$name")
-        needed=$((needed + bytes))
+    path=$work/images/$name
+    if [[ ! -f $path ]]; then
+        path=$src/$name
+    elif ! cmp -s "$path" "$src/$name"; then
+        changed=true
     fi
+    [[ -s $path ]]
+    sources+=("$path")
 done
-if (( needed )); then
-    free=$(df -B1 --output=avail "$dst" | tail -n 1)
-    if (( free < needed + 1048576 )); then
-        printf 'Recovery publication needs %s bytes for a second copy, with %s available on the ESP.\n' "$needed" "$free" >&2
-        exit 1
+
+if [[ $changed == true || -z $published ]]; then
+    if [[ $src != "$root" && -d $root ]]; then
+        clear_slot "$root"
     fi
-fi
-for name in "${pending[@]}"; do
-    changed+=("$name")
-    cp "$work/images/$name" "$dst/.$name.new"
-done
-if (( ${#changed[@]} )); then
-    sync -f "$dst"
-    for name in "${changed[@]}"; do
-        mv -f "$dst/.$name.new" "$dst/$name"
+    clear_slot "$dst"
+    unit=$(stat -f -c %S "$esp")
+    needed=$((1024 * 1024))
+    for path in "${sources[@]}"; do
+        bytes=$(stat -c %s "$path")
+        needed=$((needed + (bytes + unit - 1) / unit * unit))
+    done
+    if [[ -e $secure ]]; then
+        kernel=$(stat -c %s "${sources[0]}")
+        initrd=$(stat -c %s "${sources[1]}")
+        needed=$((needed + kernel + initrd + 16 * 1024 * 1024))
+    fi
+    free=$(df -B1 --output=avail "$esp" | tail -n 1)
+    if (( free < needed )); then
+        for _ in {1..120}; do
+            if "$policy" boot-retire auto; then
+                break
+            else
+                status=$?
+                (( status == 75 )) || exit "$status"
+                sleep 1
+            fi
+        done
+        recheck_inventory
+        free=$(df -B1 --output=avail "$esp" | tail -n 1)
+        if (( free < needed )); then
+            printf 'Recovery publication needs %s bytes for a second copy, with %s available on the ESP.\n' "$needed" "$free" >&2
+            exit 78
+        fi
+    fi
+    mkdir "$dst"
+    for index in "${!images[@]}"; do
+        cp "${sources[index]}" "$dst/${images[index]}"
+        cmp -s "${sources[index]}" "$dst/${images[index]}"
     done
     sync -f "$dst"
+    recheck_inventory
+    "$policy" secure-boot recovery-entries --slot "$slot"
+    clear_slot "$src"
+else
+    "$policy" secure-boot recovery-entries --slot "$published"
+    clear_slot "$dst"
+    if [[ $src != "$root" && -d $root ]]; then
+        clear_slot "$root"
+    fi
 fi
-publish_entry
+
+if [[ -e $secure ]]; then
+    "$policy" secure-boot recovery-entries
+fi
 if ! cmp -s "$work/images/artifacts.json" "$state/artifacts.json"; then
     sync "$work/images/artifacts.json"
     mv -f "$work/images/artifacts.json" "$state/artifacts.json"

@@ -26,6 +26,12 @@ done
 [[ -n ${esp:-} ]] || { echo "enzimOS recovery: $spec not found" >&2; exit 1; }
 mount -t vfat -o ro,nodev,nosuid,noexec,umask=0222 "$esp" "$base/esp"
 image="$base/esp/enzimos/recovery-env"
+case $(word 'enzimos\.recovery_env\.slot') in
+    a) image=$image-a ;;
+    b) image=$image-b ;;
+    '') ;;
+    *) echo 'enzimOS recovery: invalid image slot' >&2; exit 1 ;;
+esac
 attach() {
 	local source=$1 expected=$2 device sum
 	device=$(losetup --find --show --read-only "$source")

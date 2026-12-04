@@ -93,5 +93,111 @@ class RecoveryEnvironmentSources(unittest.TestCase):
             self.assertTrue(output.exists())
 
 
+class RecoveryPublication(unittest.TestCase):
+    images = ('vmlinuz', 'initrd.img', 'base.sfs', 'usr.sfs')
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.bin = self.root/'bin'
+        self.bin.mkdir()
+        self.esp = self.root/'esp'
+        self.entries = self.esp/'loader/entries'
+        self.entries.mkdir(parents=True)
+        self.entry = self.entries/'enzimos-recovery-env.conf'
+        self.legacy = self.esp/'enzimos/recovery-env'
+        self.legacy.mkdir(parents=True)
+        for name in self.images:
+            (self.legacy/name).write_text(f'old {name}')
+        self.old = 'linux /enzimos/recovery-env/vmlinuz\n'
+        self.entry.write_text(self.old)
+        self.available = self.root/'available'
+        self.available.write_text('1000\n')
+        self.retired = self.root/'retired'
+
+        def command(name, body):
+            path = self.bin/name
+            path.write_text(f'#!/usr/bin/bash\nset -eu\n{body}\n')
+            path.chmod(0o755)
+            return path
+
+        command('df', f'cat {self.available}')
+        command('pacman', "echo 'test package inventory'")
+        command('unshare', f"""
+            out=${{@: -3:1}}
+            for name in {' '.join(self.images[:2])}; do
+                printf 'new %s' "$name" > "$out/$name"
+            done
+            printf '{{}}' > "$out/artifacts.json"
+        """)
+        command('cp', f"""
+            /usr/bin/cp "$@"
+            if [[ -e {self.root/'cut'} ]]; then
+                kill -KILL "$PPID"
+            fi
+        """)
+        policy = command('policy', f"""
+            if [[ $1 == boot-retire && $2 == auto ]]; then
+                printf 'retired\n' >> {self.retired}
+                if [[ -e {self.root/'reclaim'} ]]; then
+                    printf '4194304\n' > {self.available}
+                fi
+                exit 0
+            fi
+            entry={self.entry}
+            [[ $1 == secure-boot && $2 == recovery-entries && $3 == --slot ]]
+            src={self.legacy}
+            if [[ $4 != legacy ]]; then src=$src-$4; fi
+            for name in {' '.join(self.images)}; do
+                [[ -s $src/$name ]]
+            done
+            printf 'linux /enzimos/%s/vmlinuz\n' "${{src##*/}}" > "$entry"
+        """)
+        self.script = self.root/'publish'
+        source = (recovery_env.LOCAL_ENV/'recovery-env-publish').read_text()
+        self.script.write_text(source.replace('PATH=/usr/bin', f'PATH={self.bin}:/usr/bin', 1)
+                               .replace('esp=/boot', f'esp={self.esp}')
+                               .replace('state=/var/lib/enzimos/recovery-env', f'state={self.root}/state')
+                               .replace('secure=/var/lib/enzimos-control/secure-boot/config.json',
+                                        f'secure={self.root}/secure')
+                               .replace('db_lock=/var/lib/pacman/db.lck', f'db_lock={self.root}/db.lck')
+                               .replace('policy=/usr/lib/enzimos-native/enzimos-policy',
+                                        f'policy={policy}'))
+
+    def publish(self):
+        return subprocess.run(['bash', str(self.script)], text=True, capture_output=True, timeout=10)
+
+    def test_shortage_retries_after_guarded_retirement(self):
+        (self.root/'reclaim').touch()
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.retired.read_text(), 'retired\n')
+        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
+        self.assertEqual((self.legacy.with_name('recovery-env-a')/'usr.sfs').read_text(), 'old usr.sfs')
+        self.assertFalse(self.legacy.exists())
+
+    def test_shortage_preserves_the_old_recovery(self):
+        result = self.publish()
+        self.assertEqual(result.returncode, 78, result.stderr)
+        self.assertIn('for a second copy', result.stderr)
+        self.assertEqual(self.entry.read_text(), self.old)
+        self.assertFalse(self.legacy.with_name('recovery-env-a').exists())
+
+    def test_interrupted_copy_leaves_old_images_and_retries(self):
+        self.available.write_text('4194304\n')
+        cut = self.root/'cut'
+        cut.touch()
+        result = self.publish()
+        self.assertEqual(result.returncode, -9, result.stderr)
+        self.assertEqual(self.entry.read_text(), self.old)
+        self.assertEqual([(self.legacy/name).read_text() for name in self.images],
+                         [f'old {name}' for name in self.images])
+        cut.unlink()
+        retry = self.publish()
+        self.assertEqual(retry.returncode, 0, retry.stderr)
+        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
+
+
 if __name__ == '__main__':
     unittest.main()
