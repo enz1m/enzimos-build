@@ -4,11 +4,15 @@ Operation = Install
 Operation = Upgrade
 Target = linux
 Target = enzimos-recovery-env
+Target = enzimos-recovery-env-v2
 Target = enzimos-rust-recovery-ui
 Target = enzimos-rust-packages
+Target = enzimos-rust-packages-v2
 Target = enzimos-native-policy
+Target = enzimos-native-policy-v2
 Target = enzimos-rust-updates
 Target = enzimos-desktop-runtime
+Target = enzimos-desktop-runtime-v2
 
 [Action]
 Description = Scheduling publication of the enzimOS Recovery environment...

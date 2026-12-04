@@ -10,6 +10,7 @@ previous=$esp/loader/entries/enzimos-recovery-env-previous.conf
 state=/var/lib/enzimos/recovery-env
 secure=/var/lib/enzimos-control/secure-boot/config.json
 policy=/usr/lib/enzimos-native/enzimos-policy
+live_gate=/usr/lib/enzimos-native/enzimos-live-gate
 db_lock=/var/lib/pacman/db.lck
 [[ -d $esp/loader/entries ]] || exit 0
 
@@ -158,6 +159,19 @@ if [[ $changed == true || -z $published ]]; then
         done
         recheck_inventory
         free=$(df -B1 --output=avail "$esp" | tail -n 1)
+        if (( free < needed )) && [[ -x $live_gate ]]; then
+            for _ in {1..120}; do
+                if "$live_gate" reserve-recovery-publication "$needed"; then
+                    break
+                else
+                    status=$?
+                    (( status == 75 )) || break
+                    sleep 1
+                fi
+            done
+            recheck_inventory
+            free=$(df -B1 --output=avail "$esp" | tail -n 1)
+        fi
         if (( free < needed )); then
             printf 'Recovery publication needs %s bytes for a second copy, with %s available on the ESP.\n' "$needed" "$free" >&2
             exit 78
