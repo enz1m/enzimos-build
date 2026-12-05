@@ -2,7 +2,7 @@
 import hashlib,io,json,tarfile,tempfile,unittest
 from pathlib import Path
 from contract import Invalid
-from rust_runtime_payload import COMPONENTS,owned_paths,stage
+from rust_runtime_payload import COMPONENTS,enablement_link,owned_paths,stage
 from build_install_iso import desktop_archive
 
 COUNTS = {'packages': 11, 'installer': 2, 'remote-access': 5, 'recovery-ui': 6, 'updates': 2}
@@ -54,6 +54,15 @@ class RuntimePayloadTests(unittest.TestCase):
                 files = {str(Path(member.name)): archive.extractfile(member).read()
                          for member in archive if member.isfile()}
             self.assertEqual(files, {'usr/share/enzui/SOURCE-REVISION': b'current desktop\n'})
+    def test_only_links_to_shipped_units_are_accepted(self):
+        def link(name, target):
+            info = tarfile.TarInfo(name);info.type = tarfile.SYMTYPE;info.linkname = target
+            return info
+        units = {'usr/lib/systemd/system/runtime.timer'}
+        self.assertTrue(enablement_link(link('usr/lib/systemd/system/timers.target.wants/runtime.timer', '../runtime.timer'), units))
+        self.assertFalse(enablement_link(link('usr/lib/systemd/system/timers.target.wants/other.timer', '../other.timer'), units))
+        self.assertFalse(enablement_link(link('usr/lib/systemd/system/timers.target.wants/runtime.timer', '/etc/shadow'), units))
+        self.assertFalse(enablement_link(link('usr/lib/systemd/system/runtime.timer.d/runtime.timer', '../runtime.timer'), units))
     def test_version_allowances_are_component_specific(self):
         with tempfile.TemporaryDirectory() as tmp:
             args = self.fixture(Path(tmp), versions={'installer': '0.2.3-1', 'packages': '0.2.1-4'})

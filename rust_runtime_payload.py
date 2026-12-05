@@ -26,6 +26,20 @@ def owned_paths(repository_root):
     return paths
 
 
+UNITS = 'usr/lib/systemd/system/'
+
+
+def enablement_link(member, resources):
+    """Accept a vendor unit enablement link to a unit the same runtime ships."""
+    parent, _, name = member.name.rpartition('/')
+    return (wants_directory(parent) and member.linkname == '../' + name and UNITS + name in resources)
+
+
+def wants_directory(name):
+    parent = name.rstrip('/')
+    return parent.startswith(UNITS) and parent.endswith('.target.wants') and parent.count('/') == 4
+
+
 def stage(summary_path, media, repository_root):
     summary=json.loads(Path(summary_path).read_text())
     records=summary.get('packages',{})
@@ -65,12 +79,17 @@ def stage(summary_path, media, repository_root):
         with tarfile.open(package,'r|zst') as archive:
             for member in archive:
                 path=Path(member.name);total+=member.size
+                if member.issym() and enablement_link(member, resources):
+                    if member.name in seen or member.uid or member.gid:
+                        raise Invalid('unsafe Rust runtime archive member')
+                    seen.add(member.name)
+                    continue
                 if (path.is_absolute() or '..' in path.parts or member.name in seen or member.uid or member.gid
                         or not (member.isfile() or member.isdir()) or total>256*1024**2):
                     raise Invalid('unsafe Rust runtime archive member')
                 seen.add(member.name)
                 if member.isdir():
-                    if member.mode!=0o755 or not any(p.startswith(member.name.rstrip('/')+'/') for p in expected | {f'usr/share/licenses/{actual}/LICENSE'}):
+                    if member.mode!=0o755 or (not any(p.startswith(member.name.rstrip('/')+'/') for p in expected | {f'usr/share/licenses/{actual}/LICENSE'}) and not wants_directory(member.name)):
                         raise Invalid('unexpected Rust runtime directory')
                     continue
                 if member.size>32*1024**2:raise Invalid('Rust runtime member bound')
