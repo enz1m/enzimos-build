@@ -73,10 +73,10 @@ def bare(name):
     return re.split('[<>=]', name, maxsplit=1)[0]
 
 
-def recovery_members():
+def recovery_packages(database=Path("/var/lib/pacman/local")):
     packages = {}
     provides = {}
-    for entry in sorted(Path('/var/lib/pacman/local').iterdir()):
+    for entry in sorted(database.iterdir()):
         if not (entry / 'desc').is_file():
             continue
         desc = fields(entry / 'desc')
@@ -96,6 +96,11 @@ def recovery_members():
         chosen.add(name)
         entry, dependencies = packages[name]
         queue.extend(dependencies)
+        yield entry
+
+
+def recovery_members(packages):
+    for entry in packages:
         for member in fields(entry/'files').get('%FILES%', []):
             path = Path(member)
             if not path.parts or '..' in path.parts or path.is_absolute():
@@ -262,18 +267,73 @@ def check_linkage(root, *programs, library_path=None):
         raise ValueError(f'missing recovery runtime dependencies: {", ".join(missing)}')
 
 
-def build(root, output, published, receipt):
-    root.mkdir(mode=0o755)
-    for member in recovery_members():
-        # Kernel-owned module links may be dangling until DKMS installs headers.
-        if kiosk_member(member) and ((Path('/') / member).exists() or (Path('/') / member).is_symlink()):
-            copy_member(root, member)
+def recovery_sources(packages, system=Path('/')):
+    for member in recovery_members(packages):
+        source = system / member
+        if kiosk_member(member) and (source.exists() or source.is_symlink()):
+            yield member
     for name in DESKTOP_PATHS:
-        source = Path('/') / name
-        copy_member(root, Path(name))
+        source = system / name
+        yield Path(name)
         if source.is_dir() and not source.is_symlink():
             for member in source.rglob('*'):
-                copy_member(root, member.relative_to('/'))
+                yield member.relative_to(system)
+
+
+HOST_TOOLS = (
+    'python', 'mksquashfs', 'systemd-sysusers', 'systemd-hwdb', 'depmod',
+    'chroot', 'mount', 'umount', 'unshare',
+)
+IMAGES = ('vmlinuz', 'initrd.img', 'base.sfs', 'usr.sfs')
+
+
+def input_manifest(inventory, publisher, secure, system=Path('/')):
+    packages = list(recovery_packages(system/'var/lib/pacman/local'))
+    members = sha256()
+    kernels = {}
+    for member in sorted(set(recovery_sources(packages, system))):
+        source = system / member
+        info = source.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            continue
+        row = (str(member), info.st_ino, info.st_mode, info.st_uid, info.st_gid,
+               info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        members.update(json.dumps(row).encode() + b'\n')
+        if member.parent.parent == Path('usr/lib/modules') and member.name in ('vmlinuz', 'pkgbase'):
+            kernels[str(member)] = digest(source)
+    return {
+        'inventory': inventory,
+        'packages': {entry.name: digest(entry/'files') for entry in packages},
+        'members': members.hexdigest(),
+        'kernels': kernels,
+        'templates': {name: digest(DATA/name) for name in (
+            *TEMPLATE, 'build-from-system.py', 'recovery-initrd-compress',
+        )},
+        'publisher': digest(publisher),
+        'owner_boot': digest(secure) if secure.is_file() else None,
+        'host_providers': {name: build_providers(f'/usr/bin/{name}') for name in HOST_TOOLS},
+    }
+
+
+def publication(inputs, slot):
+    return {'inputs': json.loads(inputs.read_text()),
+            'images': {name: digest(slot/name) for name in IMAGES}}
+
+
+def publication_matches(receipt, inputs, slot):
+    try:
+        recorded = json.loads(receipt.read_text())
+        if recorded['inputs'] != json.loads(inputs.read_text()):
+            return False
+        return recorded == publication(inputs, slot)
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
+
+
+def build(root, output, published, receipt):
+    root.mkdir(mode=0o755)
+    for member in recovery_sources(recovery_packages()):
+        copy_member(root, member)
     # Limit vendor enablement to the units in this kiosk's explicit configuration.
     for path in (root/'usr/lib/systemd/system').iterdir():
         if path.is_dir() and not path.is_symlink() and path.name.endswith(('.wants', '.requires')):
@@ -344,4 +404,12 @@ def build(root, output, published, receipt):
 
 
 if __name__ == '__main__':
-    build(*map(Path, sys.argv[1:]))
+    match sys.argv[1:]:
+        case ['--inputs', inventory, publisher, secure]:
+            print(json.dumps(input_manifest(inventory, Path(publisher), Path(secure)), sort_keys=True))
+        case ['--matches', receipt, inputs, slot]:
+            sys.exit(0 if publication_matches(Path(receipt), Path(inputs), Path(slot)) else 1)
+        case ['--record', inputs, slot]:
+            print(json.dumps(publication(Path(inputs), Path(slot)), sort_keys=True))
+        case args:
+            build(*map(Path, args))

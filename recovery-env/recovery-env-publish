@@ -46,6 +46,7 @@ recheck_inventory() {
     [[ ${current%% *} == "$inventory" && ! -e $db_lock ]]
 }
 
+
 images=(vmlinuz initrd.img base.sfs usr.sfs)
 entry_slot() {
     local file=$1 path uki slot dir name
@@ -112,10 +113,34 @@ clear_slot() {
 
 work=$(mktemp -d "$state/build.XXXXXXXX")
 trap 'find "$work" -xdev -depth -delete' EXIT
+builder=$data/build-from-system.py
+inputs() {
+    env -i PATH=/usr/bin LANG=C.UTF-8 TZ=UTC "$builder" --inputs "$inventory" "$0" "$secure"
+}
+refresh_signed_entries() {
+    if [[ -e $secure ]]; then
+        "$policy" secure-boot recovery-entries
+    fi
+}
+
+inputs > "$work/inputs.json"
+if [[ -n $published ]] && "$builder" --matches "$state/publication.json" "$work/inputs.json" "$src"; then
+    recheck_inventory
+    if [[ -e $secure ]]; then
+        refresh_signed_entries
+    else
+        "$policy" secure-boot recovery-entries --slot "$published"
+    fi
+    printf 'Recovery publication input manifest hit.\n'
+    exit 0
+fi
+
 mkdir "$work/images"
 unshare --mount --propagation private env -i PATH=/usr/bin LANG=C.UTF-8 TZ=UTC \
-    "$data/build-from-system.py" "$work/root" "$work/images" "$src" "$state/artifacts.json"
+    "$builder" "$work/root" "$work/images" "$src" "$state/artifacts.json"
 recheck_inventory
+inputs > "$work/verified-inputs.json"
+cmp -s "$work/inputs.json" "$work/verified-inputs.json"
 
 sources=()
 changed=false
@@ -185,7 +210,9 @@ if [[ $changed == true || -z $published ]]; then
     sync -f "$dst"
     recheck_inventory
     "$policy" secure-boot recovery-entries --slot "$slot"
+    [[ $(entry_slot "$entry") == "$slot" ]]
     clear_slot "$src"
+    src=$dst
 else
     "$policy" secure-boot recovery-entries --slot "$published"
     clear_slot "$dst"
@@ -194,11 +221,15 @@ else
     fi
 fi
 
-if [[ -e $secure ]]; then
-    "$policy" secure-boot recovery-entries
-fi
+refresh_signed_entries
 if ! cmp -s "$work/images/artifacts.json" "$state/artifacts.json"; then
     sync "$work/images/artifacts.json"
     mv -f "$work/images/artifacts.json" "$state/artifacts.json"
     sync "$state"
 fi
+
+recheck_inventory
+"$builder" --record "$work/inputs.json" "$src" > "$work/publication.json"
+sync "$work/publication.json"
+mv -f "$work/publication.json" "$state/publication.json"
+sync "$state"

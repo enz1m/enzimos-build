@@ -144,7 +144,22 @@ class RecoveryPublication(unittest.TestCase):
 
         command('df', f'cat {self.available}')
         command('pacman', "echo 'test package inventory'")
+        self.inputs = self.root/'inputs'
+        self.inputs.write_text('{"kernel": "original"}\n')
+        self.events = self.root/'events'
+        data = self.root/'data'
+        data.mkdir()
+        builder = recovery_env.LOCAL_ENV/'build-from-system.py'
+        (data/'build-from-system.py').write_text(f"""#!/usr/bin/bash
+if [[ $1 == --inputs ]]; then
+    cat {self.inputs}
+else
+    exec {sys.executable} {builder} "$@"
+fi
+""")
+        (data/'build-from-system.py').chmod(0o755)
         command('unshare', f"""
+            echo build >> {self.events}
             out=${{@: -3:1}}
             for name in {' '.join(self.images[:2])}; do
                 printf 'new %s' "$name" > "$out/$name"
@@ -178,6 +193,7 @@ class RecoveryPublication(unittest.TestCase):
         source = (recovery_env.LOCAL_ENV/'recovery-env-publish').read_text()
         self.script.write_text(source.replace('PATH=/usr/bin', f'PATH={self.bin}:/usr/bin', 1)
                                .replace('esp=/boot', f'esp={self.esp}')
+                               .replace('data=/usr/lib/enzimos/recovery-env', f'data={data}')
                                .replace('state=/var/lib/enzimos/recovery-env', f'state={self.root}/state')
                                .replace('secure=/var/lib/enzimos-control/secure-boot/config.json',
                                         f'secure={self.root}/secure')
@@ -187,6 +203,20 @@ class RecoveryPublication(unittest.TestCase):
 
     def publish(self):
         return subprocess.run(['bash', str(self.script)], text=True, capture_output=True, timeout=10)
+
+    def test_same_inputs_skip_build_but_modified_kernel_or_artifact_rebuilds(self):
+        self.available.write_text('4194304\n')
+        self.assertEqual(self.publish().returncode, 0)
+        self.assertIn('input manifest hit', self.publish().stdout)
+        self.assertEqual(self.events.read_text().split(), ['build'])
+
+        self.inputs.write_text('{"kernel": "updated"}\n')
+        self.assertEqual(self.publish().returncode, 0)
+        self.assertEqual(self.events.read_text().split(), ['build', 'build'])
+
+        (self.legacy.with_name('recovery-env-a')/'vmlinuz').write_text('corrupt')
+        self.assertEqual(self.publish().returncode, 0)
+        self.assertEqual(self.events.read_text().split(), ['build', 'build', 'build'])
 
     def test_shortage_retries_after_guarded_retirement(self):
         (self.root/'reclaim').touch()
