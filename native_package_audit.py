@@ -179,14 +179,14 @@ def read_package_info(stream):
 
 def audit(package, entries, license_body, install_body, release, epoch=EPOCH, package_name='enzimos-native-policy', *, recipe):
     require(type(release) is int and release > 0 and type(epoch) is int, 'invalid build identity')
-    require(package_name in ('enzimos-native-policy', 'enzimos-system-backend', 'enzimos-update-client'), 'unreviewed authored package name')
+    require(package_name in ('enzimos-native-policy', 'enzimos-native-policy-v2', 'enzimos-system-backend', 'enzimos-update-client'), 'unreviewed authored package name')
     license_path = f'usr/share/licenses/{package_name}/LICENSE'
     expected = {name: dict(value) for name, value in entries.items()}
     expected[license_path] = {'mode': 0o644, 'body': license_body}
     for parent in PurePosixPath(license_path).parents:
         if str(parent) != '.':
             expected.setdefault(str(parent), {'mode': 0o755, 'body': None})
-    if package_name == 'enzimos-native-policy':
+    if package_name in ('enzimos-native-policy', 'enzimos-native-policy-v2'):
         require('etc/sudoers.d/20-enzimos-wheel' in expected, 'missing authored sudoers policy')
         expected['etc/sudoers.d/20-enzimos-wheel']['mode'] = 0o440
     seen = set()

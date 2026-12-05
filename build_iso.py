@@ -82,8 +82,14 @@ INSIDE = Path('/work')
 
 
 # Raise both minimums together. The layout must identify the installer revision.
-MINIMUM_INSTALLER = '0.2.3-23'
-MINIMUM_LAYOUT = '0.1.0-29'
+MINIMUM_COMPONENTS = {
+    'enzimos-desktop-runtime': '0.1.0-52',
+    'enzimos-native-policy': '0.1.0-215',
+    'enzimos-recovery-env': '0.1.0-19',
+    'enzimos-rust-packages': '0.2.1-48',
+}
+MINIMUM_INSTALLER = '0.2.3-24'
+MINIMUM_LAYOUT = '0.1.0-30'
 INSTALLER_RECEIPT = 'usr/share/enzimos/rust-candidates/installer/build.json'
 LAYOUT_REVISIONS = 'usr/share/enzimos-iso/runtime-layout/source-revisions.json'
 PACKAGES_RECEIPT = 'usr/share/enzimos/rust-candidates/packages/build.json'
@@ -367,26 +373,27 @@ def enzimos_packages(work, base_url):
         sig = fetch(f'{url}/{repository}.db.sig', target / f'{repository}.db.sig')
         verify_detached(key, ENZIMOS_KEY, sig, db)
         databases[repository] = (url, parse_db(db))
+    from package_identities import package_names
     chosen = {}
-    for name in COMPONENTS + OPTIONAL_COMPONENTS:
-        best = None
-        for repository, (url, packages) in databases.items():
-            if name in packages and (best is None or vercmp(packages[name]['version'], best[1]['version']) > 0):
-                best = (url, packages[name])
-        if best is None:
-            if name in OPTIONAL_COMPONENTS:
-                continue
-            raise SystemExit(f'{name} is not published in {", ".join(ENZIMOS_REPOSITORIES)}')
-        chosen[name] = best
+    for role in COMPONENTS + OPTIONAL_COMPONENTS:
+        for name in package_names(role):
+            best = None
+            for url, packages in databases.values():
+                if name in packages and (best is None or vercmp(packages[name]['version'], best[1]['version']) > 0):
+                    best = (url, {'name': name, **packages[name]})
+            if best is not None:
+                chosen[role] = best
+                break
+        if role not in chosen and role not in OPTIONAL_COMPONENTS:
+            raise SystemExit(f'{role} is not published in {", ".join(ENZIMOS_REPOSITORIES)}')
+    for role, minimum in MINIMUM_COMPONENTS.items():
+        name, version = (chosen[role][1][field] for field in ('name', 'version'))
+        if name != package_names(role)[0] or vercmp(version, minimum) < 0:
+            raise SystemExit(f'the next ISO requires {package_names(role)[0]} {minimum} or newer')
     if vercmp(chosen['enzimos-rust-installer'][1]['version'], MINIMUM_INSTALLER) < 0:
-        raise SystemExit('the published installer must generate an RSA 2048 TPM policy key and leave '
-                         'initramfs generation to its boot stage')
-    if vercmp(chosen['enzimos-recovery-env'][1]['version'], '0.1.0-7') < 0:
-        raise SystemExit('the published recovery package must generate its image from the system')
+        raise SystemExit(f'the next ISO requires enzimos-rust-installer {MINIMUM_INSTALLER} or newer')
     if vercmp(chosen['enzimos-iso-runtime-layout'][1]['version'], MINIMUM_LAYOUT) < 0:
-        raise SystemExit('the published runtime layout must come from the required installer revision')
-    if vercmp(chosen['enzimos-desktop-runtime'][1]['version'], '0.1.0-13') < 0:
-        raise SystemExit('the published desktop runtime must expose both recovery restore actions')
+        raise SystemExit(f'the next ISO requires enzimos-iso-runtime-layout {MINIMUM_LAYOUT} or newer')
     files = target / 'packages'
     files.mkdir(exist_ok=True)
     result = {}
@@ -413,13 +420,18 @@ def package_member(package, member):
 
 def require_paired_layout(installer, layout, packages):
     """Require the runtime layout to match the installer and Rust packages source revisions."""
-    revisions = package_member(layout, LAYOUT_REVISIONS)
+    try:
+        revisions = package_member(layout, LAYOUT_REVISIONS)
+        packages_binding = package_member(packages, PACKAGES_RECEIPT)
+    except (subprocess.CalledProcessError, ValueError) as error:
+        raise SystemExit(f'{packages.name} and {layout.name} require readable source receipts; '
+                         'rebuild the Rust runtime and its paired layout') from error
     revision = package_member(installer, INSTALLER_RECEIPT)['source_heads']['enzimos-installer']['local']
     recorded = revisions.get('enzimos-installer')
     if recorded != revision:
         raise SystemExit(f'{layout.name} records installer {recorded}, but {installer.name} was built from '
                          f'{revision}; rebuild the runtime layout from that revision and raise MINIMUM_LAYOUT')
-    revision = package_member(packages, PACKAGES_RECEIPT)['revision']
+    revision = packages_binding['revision']
     recorded = revisions.get('enzimos-packages')
     if recorded != revision:
         raise SystemExit(f'{layout.name} records packages {recorded}, but {packages.name} was built from '
@@ -670,7 +682,7 @@ def assemble(options):
     (build / 'result.json').write_text(json.dumps({
         'iso': str(iso.relative_to(work)), 'iso_sha256': report['iso_sha256'], 'iso_bytes': report['iso_bytes'],
         'label': label, 'secure_media': report['manifest']['secure_media'], 'arch_packages': report['manifest']['package_count'], 'kernel': report['manifest']['kernel'],
-        'enzimos_packages': {name: record['version'] for name, record in sorted(components.items())},
+        'enzimos_packages': {record.get('name', name): record['version'] for name, record in sorted(components.items())},
         'flatpaks': report['manifest'].get('enzimos_flatpaks', []), 'built_at': datetime.now(timezone.utc).isoformat(),
     }, indent=2) + '\n')
 

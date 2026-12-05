@@ -8,6 +8,7 @@ import shutil
 import tarfile
 
 from contract import Invalid, digest
+from package_identities import package_names
 
 NAME = 'enzimos-desktop-runtime'
 MEDIA_FILE = 'desktop-runtime.pkg.tar.zst'
@@ -64,12 +65,14 @@ def unpack(package, destination):
             else:
                 raise Invalid(f'invalid desktop package file type or mode: {name}')
             files.add(name)
-    if info is None or f'pkgname = {NAME}' not in info or 'arch = x86_64' not in info:
+    names = [line.removeprefix('pkgname = ') for line in (info or []) if line.startswith('pkgname = ')]
+    if len(names) != 1 or names[0] not in package_names(NAME) or 'arch = x86_64' not in info:
         raise Invalid('unexpected desktop package identity')
     releases = [int(match[1]) for line in info if (match := re.fullmatch(r'pkgver = 0\.1\.0-([1-9][0-9]{0,3})', line))]
     if len(releases) != 1 or not all((destination/path).exists() for path in REQUIRED):
         raise Invalid('desktop package release or payload incomplete')
-    return {'release': releases[0], 'sha256': digest(package)}, files
+    return {'release': releases[0], 'sha256': digest(package),
+            **({'package_name': names[0]} if names[0] != NAME else {})}, files
 
 
 def stage(package, receipt, media):

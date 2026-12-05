@@ -90,10 +90,12 @@ def index(folders):
 
 
 def closure(packages, provided, roots):
+    from package_identities import package_names
     chosen, queue = set(), list(roots)
     while queue:
         wanted = queue.pop()
-        name = wanted if wanted in packages else provided.get(wanted)
+        name = next((name for name in package_names(wanted) if name in packages),
+                    provided.get(wanted))
         if name is None:
             raise Invalid(f'nothing provides {wanted}')
         if name in chosen or EXCLUDE.match(name):
@@ -130,6 +132,7 @@ Type = Package
 Operation = Install
 Operation = Upgrade
 Target = enzimos-recovery-env
+Target = enzimos-recovery-env-v2
 [Action]
 Description = Putting the recovery environment on the ESP...
 When = PostTransaction
@@ -153,9 +156,12 @@ def package(output, artifacts, release=1):
     shutil.copyfile(env_source('recovery-env-publish-archive'), work/'recovery-env-publish')
     lib = '"$pkgdir/usr/lib/enzimos/recovery-env'
     installs = ''.join(f'  install -Dm644 "$startdir/{n}" {lib}/{n}"\n' for n in ('vmlinuz', 'initrd.img', 'base.sfs', 'usr.sfs', 'enzimos-recovery-env.conf'))
-    (work/'PKGBUILD').write_text(f"""pkgname=enzimos-recovery-env
+    (work/'PKGBUILD').write_text(f"""pkgname=enzimos-recovery-env-v2
 pkgver=0.1.0
 pkgrel={release}
+provides=("enzimos-recovery-env=$pkgver-$pkgrel")
+replaces=('enzimos-recovery-env')
+conflicts=('enzimos-recovery-env')
 pkgdesc='enzimOS on-disk recovery environment (RAM root from the ESP)'
 arch=('x86_64')
 license=('custom')
@@ -180,7 +186,7 @@ package() {{
     (output/'package.log').write_text(run.stdout + run.stderr)
     if run.returncode:
         raise Invalid('recovery environment package failed; see package.log')
-    built, = work.glob('enzimos-recovery-env-*.pkg.tar.zst')
+    built, = work.glob('enzimos-recovery-env-v2-*.pkg.tar.zst')
     return built
 
 

@@ -19,7 +19,7 @@ from prepare_target_lab import iso_command
 from build_initrd_lab import run_command
 from signed_bootstrap import FREE_FLOOR, new_output
 
-NAMES = {'enzimos-native-policy': 'native-policy', 'enzimos-system-backend': 'system-backend'}
+NAMES = {'enzimos-native-policy': 'native-policy', 'enzimos-native-policy-v2': 'native-policy', 'enzimos-system-backend': 'system-backend'}
 
 
 def prepare(base_path, builds, output, script=None):
@@ -30,7 +30,7 @@ def prepare(base_path, builds, output, script=None):
     for name, row in base['inputs'].items():
         if digest(directory/name) != row['sha256']:raise Invalid('base inputs changed')
     reports = [load(Path(path)) for path in builds]
-    if not 1 <= len(reports) <= 2 or len({r.get('package_name') for r in reports}) != len(reports):raise Invalid('one or two distinct package builds required')
+    if not 1 <= len(reports) <= 2 or len({NAMES.get(r.get('package_name')) for r in reports}) != len(reports):raise Invalid('one or two distinct package builds required')
     for report in reports:
         if report.get('package_name') not in NAMES or digest(Path(report['package'])) != report['sha256']:raise Invalid('unknown or changed update package')
     if shutil.disk_usage(Path(output).absolute().parent).free < FREE_FLOOR+64*1024**2:raise Invalid('update payload headroom')

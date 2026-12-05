@@ -20,7 +20,7 @@ FIRMWARE = {
 }
 BUILD_HOOKS = (
     '60-mkinitcpio-remove.hook', '90-mkinitcpio-install.hook',
-    '90-enzimos-authority.hook', '90-enzimos-remote-firewall.hook', '90-enzimos-recovery-env.hook',
+    '88-enzimos-retain-package-config.hook', '90-enzimos-authority.hook', '90-enzimos-remote-firewall.hook', '90-enzimos-recovery-env.hook',
     '90-systemd-modules-load.hook', '95-snap-pac-post.hook',
 )
 
@@ -70,7 +70,7 @@ def build(work, components, *, repo_key, repo_fingerprint, arch, cohort, verific
         if digest(path) != record['sha256']:
             raise Invalid(f'enzimOS package changed after verification: {path.name}')
         paths.append(path)
-        expected[name] = record['version']
+        expected[record.get('name', name)] = record['version']
     paths.sort(key=lambda path: not path.name.startswith('pacman-'))
     config = work / 'pacman.conf'
     config.write_text('[options]\nArchitecture = x86_64\nSigLevel = Required TrustedOnly\n'

@@ -17,15 +17,20 @@ from lab_resources import constrain_job
 from native_package_audit import EPOCH, audit, bounded_bytes, source_snapshot
 
 
-def build(source,license_path,output,release=1,package_name='enzimos-native-policy'):
+def build(source,license_path,output,release=1,package_name=None):
     if os.geteuid()==0 or type(release) is not int or release<1:raise Invalid('unprivileged positive release required')
-    if package_name not in ('enzimos-native-policy','enzimos-system-backend','enzimos-update-client'):raise Invalid('unreviewed authored package name')
     resources=constrain_job(cpu_limit=8)
     source=Path(source).resolve(strict=True);tree=source/'root'
     entries=source_snapshot(tree)
     license_body=bounded_bytes(license_path)
     install_body=bounded_bytes(source/'native-policy.install')
     recipe_template=bounded_bytes(source/'PKGBUILD.in').decode('utf-8')
+    if package_name is None:
+        declared = [line.removeprefix('pkgname=') for line in recipe_template.splitlines()
+                    if line.startswith('pkgname=')]
+        if len(declared) != 1:raise Invalid('recipe package identity count')
+        package_name = declared[0]
+    if package_name not in ('enzimos-native-policy','enzimos-native-policy-v2','enzimos-system-backend','enzimos-update-client'):raise Invalid('unreviewed authored package name')
     if '\npkgname='+package_name+'\n' not in '\n'+recipe_template:raise Invalid('recipe package identity mismatch')
     if shutil.disk_usage(Path(output).absolute().parent).free<FREE_FLOOR+16*1024**2:raise Invalid('space floor')
     output=new_output(output);manifest={}

@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 from build_native_policy import build
+from package_identities import package_names
 from contract import Invalid, digest, runtime_archive
 from lab_resources import constrain_job
 from native_package_audit import bounded_bytes, read_package_info
@@ -30,14 +31,14 @@ def paired_inputs(policy_report, runtime_summary, *, expected_elfs):
     runtime = json.loads(Path(runtime_summary).read_text())
     candidate = runtime.get('packages', {}).get('packages', {})
     runtime_version = candidate.get('version')
-    if (runtime.get('result') != 'PASS' or candidate.get('package_name') != 'enzimos-rust-packages'
+    if (runtime.get('result') != 'PASS' or candidate.get('package_name') not in package_names('enzimos-rust-packages')
             or not isinstance(runtime_version, str) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*', runtime_version)
             or candidate.get('elf_count') != expected_elfs or digest(runtime_archive(runtime_summary, candidate['package'])) != candidate.get('sha256')):
         raise Invalid('paired native backend runtime package required')
 
     policy = json.loads(Path(policy_report).read_text())
     if (policy.get('status') != 'PASS-unsigned-policy-package-built'
-            or policy.get('package_name') != 'enzimos-native-policy'
+            or policy.get('package_name') not in package_names('enzimos-native-policy')
             or policy.get('payload_audit', {}).get('status') != 'PASS-exact-authored-package-payload'):
         raise Invalid('audited native policy build required')
     body = bounded_bytes(Path(policy['package']))
@@ -45,13 +46,15 @@ def paired_inputs(policy_report, runtime_summary, *, expected_elfs):
         raise Invalid('native policy package differs from its build report')
     fields = read_package_info(io.BytesIO(body))
     versions = fields.get('pkgver', [])
-    if (fields.get('pkgname') != ['enzimos-native-policy'] or len(versions) != 1
+    if (fields.get('pkgname') != [policy['package_name']] or len(versions) != 1
             or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*', versions[0])
             or versions[0].rsplit('-', 1)[1] != str(policy.get('release'))):
         raise Invalid('native policy package identity differs from its build report')
     runtime_dependencies = [value for value in fields.get('depend', [])
-                            if value.partition('=')[0] == 'enzimos-rust-packages']
-    if runtime_dependencies != [f'enzimos-rust-packages={runtime_version}']:
+                            if value.partition('=')[0] in package_names('enzimos-rust-packages')]
+    if len(runtime_dependencies) != 1 or runtime_dependencies[0] not in {
+        f'{name}={runtime_version}' for name in package_names('enzimos-rust-packages')
+    }:
         raise Invalid('native policy requires a different Rust runtime')
     return policy, versions[0], candidate
 

@@ -46,7 +46,7 @@ def prepare(base_inputs, plan, packages, keyring, trust_lock, output, native_bui
         report_path=Path(report_path).resolve(strict=True);folder=report_path.parent
         report=load(report_path);target=stage/('core-source-'+label);target.mkdir()
         expected='enzimos-native-policy' if label=='native' else 'enzimos-system-backend'
-        if report['package_name']!=expected:raise Invalid('wrong closed core package identity')
+        if report['package_name'] not in ((expected, expected+'-v2') if label=='native' else (expected,)):raise Invalid('wrong closed core package identity')
         for name in ('policy.tar','PKGBUILD','native-policy.install','LICENSE','makepkg.conf'):
             if digest(folder/name)!=report['build_inputs'][name]:raise Invalid('captured authored input changed')
             shutil.copyfile(folder/name,target/name)

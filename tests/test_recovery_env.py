@@ -12,6 +12,18 @@ import recovery_env  # noqa: E402
 
 
 class RecoveryEnvironmentSources(unittest.TestCase):
+    def test_recovery_closure_prefers_current_native_runtime(self):
+        packages = {
+            'enzimos-rust-packages': ('old', ['legacy-only']),
+            'enzimos-rust-packages-v2': ('new', []),
+            'legacy-only': ('dependency', []),
+        }
+        self.assertEqual(recovery_env.closure(packages, {}, ['enzimos-rust-packages']),
+                         ['enzimos-rust-packages-v2'])
+        del packages['enzimos-rust-packages-v2']
+        self.assertEqual(recovery_env.closure(packages, {}, ['enzimos-rust-packages']),
+                         ['enzimos-rust-packages', 'legacy-only'])
+
     def test_builder_scripts_replace_recovery_ui_copies(self):
         for name in ('recovery-env-publish-archive', 'recovery-env-root.sh'):
             self.assertEqual(recovery_env.env_source(name), recovery_env.LOCAL_ENV/name)

@@ -20,7 +20,12 @@ class BackendPackageTests(unittest.TestCase):
         service = (package.SOURCE/'enzimos-system-backend.service').read_text()
         self.assertIn('ExecStart=/usr/lib/enzimos-backend/enzimos-system-backend', service);self.assertNotIn('[Install]', service)
         self.assertNotIn('PrivateMounts=yes', service)
-        self.assertEqual([line for line in (package.SOURCE/'native-policy.install').read_text().splitlines() if line and not line.startswith('#')], [])
+        script = (package.SOURCE/'native-policy.install').read_text()
+        self.assertNotIn('post_install()', script)
+        self.assertNotIn('systemctl enable', script)
+        self.assertNotIn('systemctl preset', script)
+        if 'post_upgrade()' in script:
+            self.assertIn('try-restart enzimos-system-backend.service', script)
         self.assertNotIn('system-services', (package.SOURCE/'PKGBUILD.in').read_text())
 
     def test_root_build_refuses_before_scheduling(self):

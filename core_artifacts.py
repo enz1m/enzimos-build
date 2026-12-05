@@ -7,6 +7,7 @@ from pathlib import Path
 import tarfile
 from contract import Invalid, load, digest
 from native_package_audit import audit
+from package_identities import package_names
 
 MAX_ARTIFACT=256*1024
 
@@ -31,6 +32,10 @@ def audit_exports(text,inputs,output):
     result={}
     for label,(row,body) in rows.items():
         source=Path(inputs)/'iso-stage'/('core-source-'+label);report=load(source/'original-build.json');entries={}
+        role = 'enzimos-native-policy' if label == 'native' else 'enzimos-system-backend'
+        package_name = report.get('package_name', role)
+        if package_name not in package_names(role):
+            raise Invalid('core source receipt package identity')
         for name in ('policy.tar','PKGBUILD','native-policy.install','LICENSE','makepkg.conf'):
             if digest(source/name)!=report['build_inputs'][name]:raise Invalid('core source receipt mismatch')
         with tarfile.open(source/'policy.tar','r:') as archive:
@@ -43,7 +48,7 @@ def audit_exports(text,inputs,output):
         if {name:hashlib.sha256(value['body']).hexdigest() for name,value in entries.items() if value['body'] is not None}!=report['sources']:raise Invalid('core source bytes differ')
         file=output/(label+'.pkg.tar.zst');file.write_bytes(body)
         checked=audit(file,entries,(source/'LICENSE').read_bytes(),(source/'native-policy.install').read_bytes(),report['release'],
-                      package_name='enzimos-native-policy' if label=='native' else 'enzimos-system-backend',
+                      package_name=package_name,
                       recipe=(source/'PKGBUILD').read_text())
         result[label]={'bytes':len(body),'sha256':row['sha256'],'audit':checked}
     return result

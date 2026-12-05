@@ -75,6 +75,13 @@ class LayoutPairingTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'records packages'):
             require_paired_layout(self.installer, layout, self.packages)
 
+    def test_refuses_runtime_without_build_receipt(self):
+        layout = package(self.directory, 'layout', LAYOUT_REVISIONS,
+                         {'enzimos-installer': 'b' * 40, 'enzimos-packages': 'c' * 40})
+        runtime = package(self.directory, 'rolling-runtime', 'usr/placeholder', {})
+        with self.assertRaisesRegex(SystemExit, 'rebuild the Rust runtime and its paired layout'):
+            require_paired_layout(self.installer, layout, runtime)
+
 
 if __name__ == '__main__':
     unittest.main()
