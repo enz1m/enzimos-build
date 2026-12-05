@@ -373,6 +373,7 @@ def enzimos_packages(work, base_url):
         sig = fetch(f'{url}/{repository}.db.sig', target / f'{repository}.db.sig')
         verify_detached(key, ENZIMOS_KEY, sig, db)
         databases[repository] = (url, parse_db(db))
+    sys.path.insert(0, str(HERE))
     from package_identities import package_names
     chosen = {}
     for role in COMPONENTS + OPTIONAL_COMPONENTS:
