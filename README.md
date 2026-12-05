@@ -58,8 +58,8 @@ aquamarine, the matching scene plugin, the Shell, portal backends and the
 private Xwayland companion. The assembler checks the companion executable,
 license and runtime packages against the desktop build receipt and the Arch
 cohort. New production media requires `enzimos-desktop-runtime-v2` 0.1.0-52,
-`enzimos-native-policy-v2` 0.1.0-215, `enzimos-recovery-env-v2` 0.1.0-19,
-and `enzimos-rust-packages-v2` 0.2.1-48 or later. It also requires
+`enzimos-native-policy-v2` 0.1.0-216, `enzimos-recovery-env-v2` 0.1.0-19,
+and `enzimos-rust-packages-v2` 0.2.1-49 or later. It also requires
 `enzimos-rust-installer` 0.2.3-24 and `enzimos-iso-runtime-layout` 0.1.0-30
 or later. The installer continues to validate older media and package identities.
 
