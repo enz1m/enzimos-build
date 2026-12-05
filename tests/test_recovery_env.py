@@ -150,6 +150,7 @@ class RecoveryPublication(unittest.TestCase):
         data = self.root/'data'
         data.mkdir()
         builder = recovery_env.LOCAL_ENV/'build-from-system.py'
+        command('systemd-notify', f'echo ready >> {self.events}')
         (data/'build-from-system.py').write_text(f"""#!/usr/bin/bash
 if [[ $1 == --inputs ]]; then
     cat {self.inputs}
@@ -202,21 +203,28 @@ fi
                                         f'policy={policy}'))
 
     def publish(self):
-        return subprocess.run(['bash', str(self.script)], text=True, capture_output=True, timeout=10)
+        return subprocess.run(['bash', str(self.script)], text=True, capture_output=True, timeout=10,
+                              env={**os.environ, 'NOTIFY_SOCKET': 'fixture'})
 
     def test_same_inputs_skip_build_but_modified_kernel_or_artifact_rebuilds(self):
         self.available.write_text('4194304\n')
         self.assertEqual(self.publish().returncode, 0)
         self.assertIn('input manifest hit', self.publish().stdout)
-        self.assertEqual(self.events.read_text().split(), ['build'])
+        self.assertEqual(self.events.read_text().split(), ['ready', 'build', 'ready'])
 
         self.inputs.write_text('{"kernel": "updated"}\n')
         self.assertEqual(self.publish().returncode, 0)
-        self.assertEqual(self.events.read_text().split(), ['build', 'build'])
+        self.assertEqual(self.events.read_text().split()[-2:], ['ready', 'build'])
 
         (self.legacy.with_name('recovery-env-a')/'vmlinuz').write_text('corrupt')
         self.assertEqual(self.publish().returncode, 0)
-        self.assertEqual(self.events.read_text().split(), ['build', 'build', 'build'])
+        self.assertEqual(self.events.read_text().split()[-2:], ['ready', 'build'])
+
+    def test_first_publication_notifies_only_after_build(self):
+        self.available.write_text('4194304\n')
+        self.entry.unlink()
+        self.assertEqual(self.publish().returncode, 0)
+        self.assertEqual(self.events.read_text().split(), ['build', 'ready'])
 
     def test_shortage_retries_after_guarded_retirement(self):
         (self.root/'reclaim').touch()

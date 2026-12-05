@@ -33,20 +33,13 @@ esac
 install -d -m0700 "$state"
 exec 9>"$state/lock"
 flock 9
-for _ in {1..120}; do
-    [[ -e $db_lock ]] || break
-    sleep 1
-done
-[[ ! -e $db_lock ]]
-inventory=$(pacman -Q | sha256sum)
-inventory=${inventory%% *}
-recheck_inventory() {
-    local current
-    current=$(pacman -Q | sha256sum)
-    [[ ${current%% *} == "$inventory" && ! -e $db_lock ]]
+
+ready() {
+    if [[ -n ${NOTIFY_SOCKET:-} ]]; then
+        systemd-notify --ready
+        unset NOTIFY_SOCKET
+    fi
 }
-
-
 images=(vmlinuz initrd.img base.sfs usr.sfs)
 entry_slot() {
     local file=$1 path uki slot dir name
@@ -73,6 +66,22 @@ if [[ -f $previous && ! -s $previous ]]; then
     sync -f "$esp"
 fi
 published=$(entry_slot "$previous" || entry_slot "$entry" || true)
+if [[ -n $published ]]; then
+    ready
+fi
+for _ in {1..120}; do
+    [[ -e $db_lock ]] || break
+    sleep 1
+done
+[[ ! -e $db_lock ]]
+inventory=$(pacman -Q | sha256sum)
+inventory=${inventory%% *}
+recheck_inventory() {
+    local current
+    current=$(pacman -Q | sha256sum)
+    [[ ${current%% *} == "$inventory" && ! -e $db_lock ]]
+}
+
 if [[ -s $previous ]]; then
     [[ -n $published ]]
     "$policy" secure-boot recovery-entries --slot "$published"
@@ -233,3 +242,6 @@ recheck_inventory
 sync "$work/publication.json"
 mv -f "$work/publication.json" "$state/publication.json"
 sync "$state"
+
+flock -u 9
+ready

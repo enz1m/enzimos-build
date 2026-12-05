@@ -7,9 +7,15 @@ RequiresMountsFor=/boot
 After=local-fs.target enzimos-recovery-image.service
 
 [Service]
-Type=oneshot
+Type=notify
+NotifyAccess=all
 ExecStart=/usr/lib/enzimos/recovery-env-publish
 TimeoutStartSec=20min
+RuntimeMaxSec=20min
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=10
+IOWeight=10
 
 [Install]
 WantedBy=multi-user.target
