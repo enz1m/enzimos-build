@@ -126,6 +126,8 @@ class RecoveryPublication(unittest.TestCase):
         self.entries = self.esp/'loader/entries'
         self.entries.mkdir(parents=True)
         self.entry = self.entries/'enzimos-recovery-env.conf'
+        self.previous = self.entries/'enzimos-recovery-env-previous.conf'
+        self.uki = '/enzimos/secure-boot/' + '7' * 64 + '.efi'
         self.legacy = self.esp/'enzimos/recovery-env'
         self.legacy.mkdir(parents=True)
         for name in self.images:
@@ -162,8 +164,13 @@ fi
         command('unshare', f"""
             echo build >> {self.events}
             out=${{@: -3:1}}
+            published=${{@: -2:1}}
             for name in {' '.join(self.images[:2])}; do
                 printf 'new %s' "$name" > "$out/$name"
+            done
+            # Like the builder, reuse published images and build the missing ones.
+            for name in {' '.join(self.images[2:])}; do
+                [[ -s $published/$name ]] || printf 'new %s' "$name" > "$out/$name"
             done
             printf '{{}}' > "$out/artifacts.json"
         """)
@@ -182,6 +189,10 @@ fi
                 exit 0
             fi
             entry={self.entry}
+            printf '%s\n' "$*" >> {self.root/'calls'}
+            if [[ $# == 2 && -e {self.root/'secure'} ]]; then
+                exit 0
+            fi
             [[ $1 == secure-boot && $2 == recovery-entries && $3 == --slot ]]
             src={self.legacy}
             if [[ $4 != legacy ]]; then src=$src-$4; fi
@@ -189,6 +200,11 @@ fi
                 [[ -s $src/$name ]]
             done
             printf 'linux /enzimos/%s/vmlinuz\n' "${{src##*/}}" > "$entry"
+            if [[ -e {self.root/'secure'} ]]; then
+                printf 'uki {self.uki}\n' >> "$entry"
+            fi
+            # The policy retires the backup entry after every main entry publication.
+            rm -f {self.previous}
         """)
         self.script = self.root/'publish'
         source = (recovery_env.LOCAL_ENV/'recovery-env-publish').read_text()
@@ -256,6 +272,112 @@ fi
         self.assertEqual(retry.returncode, 0, retry.stderr)
         self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
 
+
+    def slot(self, name, prefix):
+        directory = self.legacy.with_name(f'recovery-env-{name}')
+        directory.mkdir()
+        for image in self.images:
+            (directory/image).write_text(f'{prefix} {image}')
+        return directory
+
+    def policy_calls(self):
+        return (self.root/'calls').read_text().splitlines()
+
+    def test_cut_after_backup_written_reconciles_before_publishing(self):
+        self.available.write_text('4194304\n')
+        self.previous.write_text(self.old)
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.previous.exists())
+        self.assertEqual(self.policy_calls()[0], 'secure-boot recovery-entries --slot legacy')
+        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
+
+    def test_cut_after_main_switch_keeps_the_new_slot(self):
+        self.available.write_text('4194304\n')
+        self.slot('a', 'switched')
+        self.previous.write_text(self.old)
+        self.entry.write_text('linux /enzimos/recovery-env-a/vmlinuz\n')
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.previous.exists())
+        self.assertEqual(self.policy_calls()[0], 'secure-boot recovery-entries --slot a')
+        self.assertNotIn('--slot legacy', '\n'.join(self.policy_calls()))
+        self.assertFalse(self.legacy.exists())
+
+    def test_backup_without_a_usable_slot_rebuilds(self):
+        self.available.write_text('4194304\n')
+        self.previous.write_text('linux /enzimos/recovery-env-b/vmlinuz\n')
+        self.entry.write_text('')
+        for image in self.images:
+            (self.legacy/image).unlink()
+        self.legacy.rmdir()
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.previous.exists())
+        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
+
+    def test_cut_during_slot_retirement_finishes_it(self):
+        self.available.write_text('4194304\n')
+        self.slot('a', 'current')
+        self.entry.write_text('linux /enzimos/recovery-env-a/vmlinuz\n')
+        for image in self.images[:3]:
+            (self.legacy/image).unlink()
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.legacy.exists())
+
+    def test_cut_before_receipt_rebuilds_and_removes_stale_work(self):
+        self.available.write_text('4194304\n')
+        self.assertEqual(self.publish().returncode, 0)
+        receipt = self.root/'state/publication.json'
+        receipt.unlink()
+        stale = self.root/'state/build.cutbefore/root/usr'
+        stale.mkdir(parents=True)
+        (stale/'member').write_text('copied before the cut')
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.events.read_text().split()[-2:], ['ready', 'build'])
+        self.assertTrue(receipt.exists())
+        self.assertFalse(stale.parent.parent.exists())
+        self.assertIn('input manifest hit', self.publish().stdout)
+
+    def owner_signed(self):
+        self.available.write_text('67108864\n')
+        (self.root/'secure').write_text('{}\n')
+        signed = self.esp/self.uki.lstrip('/')
+        signed.parent.mkdir(parents=True)
+        signed.write_text('signed recovery')
+        return f'uki {self.uki}\n'
+
+    def test_owner_signed_cut_after_main_switch_keeps_the_new_slot(self):
+        uki = self.owner_signed()
+        self.slot('a', 'switched')
+        self.previous.write_text(self.old + uki)
+        self.entry.write_text('linux /enzimos/recovery-env-a/vmlinuz\n' + uki)
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.previous.exists())
+        self.assertEqual(self.policy_calls()[0], 'secure-boot recovery-entries --slot a')
+        self.assertNotIn('--slot legacy', '\n'.join(self.policy_calls()))
+
+    def test_owner_signed_backup_without_a_usable_slot_rebuilds(self):
+        uki = self.owner_signed()
+        self.previous.write_text('linux /enzimos/recovery-env-b/vmlinuz\n' + uki)
+        self.entry.write_text('')
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.previous.exists())
+        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
+
+    def test_manifest_hit_removes_a_slot_left_by_a_cut(self):
+        self.available.write_text('4194304\n')
+        self.assertEqual(self.publish().returncode, 0)
+        stale = self.slot('b', 'copied before the cut')
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('input manifest hit', result.stdout)
+        self.assertFalse(stale.exists())
+        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
 
 if __name__ == '__main__':
     unittest.main()

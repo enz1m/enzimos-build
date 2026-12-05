@@ -33,6 +33,12 @@ esac
 install -d -m0700 "$state"
 exec 9>"$state/lock"
 flock 9
+# Work trees a cut left behind; no other publisher runs under the lock.
+for stale in "$state"/build.*; do
+    if [[ -d $stale && ! -L $stale ]]; then
+        find "$stale" -xdev -depth -delete
+    fi
+done
 
 ready() {
     if [[ -n ${NOTIFY_SOCKET:-} ]]; then
@@ -65,7 +71,9 @@ if [[ -f $previous && ! -s $previous ]]; then
     unlink "$previous"
     sync -f "$esp"
 fi
-published=$(entry_slot "$previous" || entry_slot "$entry" || true)
+# The main entry is switched only after its slot is verified, so it wins over a
+# backup left by a cut; the backup covers a main entry the cut left unusable.
+published=$(entry_slot "$entry" || entry_slot "$previous" || true)
 if [[ -n $published ]]; then
     ready
 fi
@@ -82,8 +90,9 @@ recheck_inventory() {
     [[ ${current%% *} == "$inventory" && ! -e $db_lock ]]
 }
 
-if [[ -s $previous ]]; then
-    [[ -n $published ]]
+# Point the main entry at the chosen slot, which retires the backup. Without a
+# usable slot the publication below writes both entries afresh.
+if [[ -s $previous && -n $published ]]; then
     "$policy" secure-boot recovery-entries --slot "$published"
 fi
 case $published in
@@ -139,6 +148,11 @@ if [[ -n $published ]] && "$builder" --matches "$state/publication.json" "$work/
         refresh_signed_entries
     else
         "$policy" secure-boot recovery-entries --slot "$published"
+    fi
+    # A cut can leave an unreferenced copy that later updates need the ESP space for.
+    clear_slot "$dst"
+    if [[ $src != "$root" && -d $root ]]; then
+        clear_slot "$root"
     fi
     printf 'Recovery publication input manifest hit.\n'
     exit 0
