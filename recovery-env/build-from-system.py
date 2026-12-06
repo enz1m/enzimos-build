@@ -361,6 +361,9 @@ def build(root, output, published, receipt):
     write(root, 'etc/sudoers.d/enzimos-recovery-backup',
           'enzimos-recovery ALL=(root) NOPASSWD: /usr/lib/enzimos-recovery/enzimos-recovery-backup\n',
           0o440)
+    write(root, 'etc/sudoers.d/enzimos-recovery-unlock',
+          'enzimos-recovery ALL=(root) NOPASSWD: /usr/lib/enzimos-recovery-env/recovery-env-prepare --unlock-stdin\n',
+          0o440)
     write(root, 'etc/os-release', (root/'usr/share/enzimos/os-release').read_text())
     write(root, 'etc/hostname', 'enzimos-recovery\n')
     write(root, 'etc/locale.conf', 'LANG=C.UTF-8\n')

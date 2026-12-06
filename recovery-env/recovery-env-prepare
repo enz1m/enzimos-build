@@ -5,18 +5,73 @@ set -uo pipefail
 export PATH=/usr/bin
 state=/run/enzimos-recovery-env
 installed=/run/enzimos-installed
+mode=boot
+if [[ $# -eq 1 && $1 == --unlock-stdin ]]; then
+	mode=stdin
+elif [[ $# -ne 0 ]]; then
+	echo "recovery: invalid arguments" >&2
+	exit 2
+fi
+if [[ -f $state/attached ]]; then
+	exit 0
+fi
 esp=$(findmnt -n -o SOURCE "$state/esp" 2>/dev/null)
 disk=$(lsblk -ndo PKNAME "$esp" 2>/dev/null)
-[[ -n $disk ]] || { echo "recovery: boot disk unknown"; exit 0; }
+if [[ -z $disk ]]; then
+	echo "recovery: boot disk unknown"
+	[[ $mode == stdin ]] && exit 1
+	exit 0
+fi
 root=$(lsblk -nrpo NAME,PARTLABEL "/dev/$disk" | awk '$2=="enzimos-root"{print $1; exit}')
-[[ -n $root ]] || { echo "recovery: no enzimOS installation on /dev/$disk"; exit 0; }
+if [[ -z $root ]]; then
+	echo "recovery: no enzimOS installation on /dev/$disk"
+	[[ $mode == stdin ]] && exit 1
+	exit 0
+fi
+record_locked() {
+	local has_key=0
+	if cryptsetup luksDump "$root" 2>/dev/null | grep -q 'systemd-recovery'; then
+		has_key=1
+	fi
+	install -m 0644 /dev/null "$state/locked"
+	printf 'recovery_key=%s\n' "$has_key" > "$state/locked"
+}
 device=$root
 if [[ $(blkid -s TYPE -o value "$root") == crypto_LUKS ]]; then
-	systemctl start systemd-ask-password-console.path
-	if ! /usr/lib/systemd/systemd-cryptsetup attach enzimos-crypt "$root" - tries=3; then
-		echo "recovery: the installation stays locked"; exit 0
+	if [[ ! -b /dev/mapper/enzimos-crypt ]]; then
+		if [[ $mode == stdin ]]; then
+			exec 9> "$state/unlock.lock"
+			if ! flock -n 9; then
+				echo "recovery: another unlock is running" >&2
+				exit 1
+			fi
+			failures=$(cat "$state/unlock-failures" 2>/dev/null)
+			[[ $failures =~ ^[0-9]{1,3}$ ]] || failures=0
+			# Back off after repeated wrong credentials; the caller allows 60 seconds per attempt.
+			if ((failures >= 3)); then
+				delay=$((failures >= 6 ? 30 : 1 << (failures - 1)))
+				sleep "$delay"
+			fi
+			if ! cryptsetup open --type luks --batch-mode --key-file - "$root" enzimos-crypt; then
+				printf '%d\n' $((failures + 1)) > "$state/unlock-failures"
+				record_locked
+				echo "recovery: unlock failed" >&2
+				exit 1
+			fi
+			rm -f "$state/unlock-failures"
+		else
+			systemctl start systemd-ask-password-console.path
+			if ! /usr/lib/systemd/systemd-cryptsetup attach enzimos-crypt "$root" - tries=3; then
+				record_locked
+				echo "recovery: the installation stays locked"
+				exit 0
+			fi
+		fi
 	fi
 	device=/dev/mapper/enzimos-crypt
+elif [[ $mode == stdin ]]; then
+	echo "recovery: installation is not encrypted" >&2
+	exit 1
 fi
 top=/run/enzimos/recovery-top
 install -d -m 0700 /run/enzimos "$top" /var/lib/enzimos-control
@@ -54,5 +109,6 @@ if ((${#added[@]})); then
 	members=$(IFS=,; echo "${added[*]}")
 	sed -i "s/^\(wheel:[^:]*:[^:]*:\)\(.*\)$/\1\2${members:+,}$members/; s/^\(wheel:[^:]*:[^:]*:\),/\1/" /etc/group
 fi
+rm -f "$state/locked"
 touch "$state/attached"
 echo "recovery: attached $root (${#added[@]} administrators)"

@@ -389,5 +389,138 @@ fi
         self.assertFalse(stale.exists())
         self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
 
+
+class RecoveryPrepareUnlock(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.bin = self.root/'bin'
+        self.bin.mkdir()
+        self.state = self.root/'state'
+        self.state.mkdir()
+        self.installed = self.root/'installed'
+        self.etc = self.root/'etc'
+        self.etc.mkdir()
+        (self.etc/'passwd').write_text('root:x:0:0:root:/root:/usr/bin/bash\n')
+        (self.etc/'shadow').write_text('root:!*:1::::::\n')
+        (self.etc/'group').write_text('root:x:0:\nwheel:x:998:\n')
+        self.recovery_key = False
+        self.expected_secret = 'correct-secret'
+
+        def command(name, body):
+            path = self.bin/name
+            path.write_text(f'#!/usr/bin/bash\nset -eu\n{body}\n')
+            path.chmod(0o755)
+            return path
+
+        command('findmnt', 'echo /dev/vda1')
+        command('lsblk', 'if [[ $1 == -ndo ]]; then echo vda; else echo "/dev/vda2 enzimos-root"; fi')
+        command('blkid', 'echo crypto_LUKS')
+        command('systemctl', 'exit 0')
+        self.systemd_cryptsetup = command('systemd-cryptsetup', 'exit 1')
+        self.token_flag = self.root/'has-token'
+        command('cryptsetup', f"""
+            if [[ $1 == luksDump ]]; then
+                if [[ -e {self.token_flag} ]]; then
+                    echo '  0: systemd-recovery'
+                fi
+                exit 0
+            fi
+            if [[ $1 == open ]]; then
+                secret=$(cat)
+                if [[ $secret == "{self.expected_secret}" ]]; then
+                    exit 0
+                fi
+                exit 1
+            fi
+            exit 1
+        """)
+        self.gate = command('enzimos-live-gate', 'echo enzimos-root')
+        installed_etc = self.installed/'root/etc'
+        installed_etc.mkdir(parents=True)
+        (installed_etc/'group').write_text('wheel:x:998:alice\n')
+        (installed_etc/'passwd').write_text('alice:x:1000:1000:Alice:/home/alice:/usr/bin/bash\n')
+        (installed_etc/'shadow').write_text('alice:$6$hash:1::::::\n')
+        command('mount', 'exit 0')
+
+        source = (recovery_env.LOCAL_ENV/'recovery-env-prepare').read_text()
+        self.script = self.root/'recovery-env-prepare'
+        self.script.write_text(
+            source.replace('PATH=/usr/bin', f'PATH={self.bin}:/usr/bin', 1)
+                  .replace('state=/run/enzimos-recovery-env', f'state={self.state}', 1)
+                  .replace('installed=/run/enzimos-installed', f'installed={self.installed}', 1)
+                  .replace('/usr/lib/systemd/systemd-cryptsetup', str(self.systemd_cryptsetup))
+                  .replace('/usr/lib/enzimos-native/enzimos-live-gate', str(self.gate))
+                  .replace('top=/run/enzimos/recovery-top', f'top={self.root}/top')
+                  .replace('/run/enzimos ', f'{self.root}/run-enzimos ')
+                  .replace('/var/lib/enzimos-control', f'{self.root}/control')
+                  .replace(' /boot', f' {self.root}/boot')
+                  .replace(' /home', f' {self.root}/home')
+                  .replace(' /etc/', f' {self.etc}/')
+                  .replace('>> /etc/', f'>> {self.etc}/')
+                  .replace('"/etc/', f'"{self.etc}/')
+                  .replace(' /etc/group', f' {self.etc}/group')
+        )
+
+    def run_prepare(self, *args, stdin=''):
+        return subprocess.run(
+            ['bash', str(self.script), *args],
+            input=stdin,
+            text=True,
+            capture_output=True,
+            timeout=10,
+        )
+
+    def test_failed_boot_unlock_records_locked_state_and_recovery_key_presence(self):
+        result = self.run_prepare()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('stays locked', result.stdout)
+        self.assertEqual((self.state/'locked').read_text(), 'recovery_key=0\n')
+        self.assertFalse((self.state/'attached').exists())
+
+        self.token_flag.touch()
+        result = self.run_prepare()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.state/'locked').read_text(), 'recovery_key=1\n')
+
+    def test_unlock_stdin_retries_and_imports_administrators_when_valid(self):
+        self.token_flag.touch()
+        self.assertEqual(self.run_prepare().returncode, 0)
+        bad = self.run_prepare('--unlock-stdin', stdin='wrong-secret')
+        self.assertEqual(bad.returncode, 1)
+        self.assertTrue((self.state/'locked').exists())
+        self.assertFalse((self.state/'attached').exists())
+
+        good = self.run_prepare('--unlock-stdin', stdin=self.expected_secret)
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertFalse((self.state/'locked').exists())
+        self.assertTrue((self.state/'attached').exists())
+        self.assertIn('alice:x:1000:1000:Alice:/home/alice:/bin/sh', (self.etc/'passwd').read_text())
+        self.assertIn('wheel:x:998:alice', (self.etc/'group').read_text())
+
+    def test_unlock_stdin_backs_off_after_repeated_failures(self):
+        slept = self.root/'slept'
+        (self.bin/'sleep').write_text(f'#!/usr/bin/bash\necho "$1" >> {slept}\n')
+        (self.bin/'sleep').chmod(0o755)
+        self.assertEqual(self.run_prepare().returncode, 0)
+        for _ in range(4):
+            self.assertEqual(self.run_prepare('--unlock-stdin', stdin='wrong-secret').returncode, 1)
+        self.assertEqual(slept.read_text().split(), ['4'])
+        self.assertEqual((self.state/'unlock-failures').read_text(), '4\n')
+
+        good = self.run_prepare('--unlock-stdin', stdin=self.expected_secret)
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertEqual(slept.read_text().split(), ['4', '8'])
+        self.assertFalse((self.state/'unlock-failures').exists())
+
+    def test_builder_installs_scoped_unlock_sudoers_rule(self):
+        source = (recovery_env.LOCAL_ENV/'build-from-system.py').read_text()
+        self.assertIn('etc/sudoers.d/enzimos-recovery-unlock', source)
+        self.assertIn(
+            'enzimos-recovery ALL=(root) NOPASSWD: /usr/lib/enzimos-recovery-env/recovery-env-prepare --unlock-stdin',
+            source,
+        )
+
 if __name__ == '__main__':
     unittest.main()
