@@ -242,6 +242,16 @@ fi
         self.assertEqual(self.publish().returncode, 0)
         self.assertEqual(self.events.read_text().split(), ['build', 'ready'])
 
+    def test_retained_kernel_view_defers_recovery_publication(self):
+        executable = self.bin/'mountpoint'
+        executable.write_text('#!/bin/bash\n[[ $* == "-q /usr/lib/modules" ]]\n')
+        executable.chmod(0o755)
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('will resume after reboot', result.stdout)
+        self.assertEqual(self.events.read_text().split(), ['ready'])
+        self.assertEqual(self.entry.read_text(), self.old)
+
     def test_shortage_retries_after_guarded_retirement(self):
         (self.root/'reclaim').touch()
         result = self.publish()

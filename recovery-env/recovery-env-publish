@@ -82,6 +82,11 @@ for _ in {1..120}; do
     sleep 1
 done
 [[ ! -e $db_lock ]]
+if mountpoint -q /usr/lib/modules || mountpoint -q /usr/lib/firmware; then
+    printf 'Recovery publication will resume after reboot into the installed kernel and firmware.\n'
+    ready
+    exit 0
+fi
 inventory=$(pacman -Q | sha256sum)
 inventory=${inventory%% *}
 recheck_inventory() {

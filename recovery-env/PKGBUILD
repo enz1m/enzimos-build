@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-recovery-env-v2
 pkgver=0.1.0
-pkgrel=21
+pkgrel=22
 pkgdesc='Build and publish the independent enzimOS recovery system'
 arch=('x86_64')
 license=('MIT')
@@ -18,7 +18,7 @@ source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
         'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc' 'recovery-initrd-compress')
 sha256sums=(
   'b1665e173b2c0038d11f3072eddc814667f552334abb9cf7948bbdcbf9586ea8'
-  '11cf3e3848e1e97e1d33973d261b15316e7fd2dcc2cae1ac76b4114558b3a8f2'
+  '419c7aaf639948c1ded1b901ff16b661dce395b3c8d8aee6d7d9b810c1ea9c42'
   '646e34e30cd0947ab8aa231d45e743fd3895e75d4d6434b9af932721eee72d57'
   '52c0464bfe7d59c4b02d9c517688737b1aa791c14623bcd1df652da0e6c6ffc7'
   '16665bb087d1c6089d855700f097dbe97bba0c4e41f8125ef058708cf6a7fba9'
