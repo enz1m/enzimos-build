@@ -489,6 +489,21 @@ class RecoveryPrepareUnlock(unittest.TestCase):
         self.assertIn('alice:x:1000:1000:Alice:/home/alice:/bin/sh', (self.etc/'passwd').read_text())
         self.assertIn('wheel:x:998:alice', (self.etc/'group').read_text())
 
+    def test_unlock_stdin_backs_off_after_repeated_failures(self):
+        slept = self.root/'slept'
+        (self.bin/'sleep').write_text(f'#!/usr/bin/bash\necho "$1" >> {slept}\n')
+        (self.bin/'sleep').chmod(0o755)
+        self.assertEqual(self.run_prepare().returncode, 0)
+        for _ in range(4):
+            self.assertEqual(self.run_prepare('--unlock-stdin', stdin='wrong-secret').returncode, 1)
+        self.assertEqual(slept.read_text().split(), ['4'])
+        self.assertEqual((self.state/'unlock-failures').read_text(), '4\n')
+
+        good = self.run_prepare('--unlock-stdin', stdin=self.expected_secret)
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertEqual(slept.read_text().split(), ['4', '8'])
+        self.assertFalse((self.state/'unlock-failures').exists())
+
     def test_builder_installs_scoped_unlock_sudoers_rule(self):
         source = (recovery_env.LOCAL_ENV/'build-from-system.py').read_text()
         self.assertIn('etc/sudoers.d/enzimos-recovery-unlock', source)

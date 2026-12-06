@@ -40,11 +40,25 @@ device=$root
 if [[ $(blkid -s TYPE -o value "$root") == crypto_LUKS ]]; then
 	if [[ ! -b /dev/mapper/enzimos-crypt ]]; then
 		if [[ $mode == stdin ]]; then
+			exec 9> "$state/unlock.lock"
+			if ! flock -n 9; then
+				echo "recovery: another unlock is running" >&2
+				exit 1
+			fi
+			failures=$(cat "$state/unlock-failures" 2>/dev/null)
+			[[ $failures =~ ^[0-9]{1,3}$ ]] || failures=0
+			# Back off after repeated wrong credentials; the caller allows 60 seconds per attempt.
+			if ((failures >= 3)); then
+				delay=$((failures >= 6 ? 30 : 1 << (failures - 1)))
+				sleep "$delay"
+			fi
 			if ! cryptsetup open --type luks --batch-mode --key-file - "$root" enzimos-crypt; then
+				printf '%d\n' $((failures + 1)) > "$state/unlock-failures"
 				record_locked
 				echo "recovery: unlock failed" >&2
 				exit 1
 			fi
+			rm -f "$state/unlock-failures"
 		else
 			systemctl start systemd-ask-password-console.path
 			if ! /usr/lib/systemd/systemd-cryptsetup attach enzimos-crypt "$root" - tries=3; then
