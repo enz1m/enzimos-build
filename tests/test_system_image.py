@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: MIT
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from build_iso import printing_replacements
 from contract import Invalid
-from system_image import NVIDIA, partition
+from system_image import NVIDIA, apply_package_defaults, partition
 
 
 class SystemImageTest(unittest.TestCase):
@@ -38,3 +40,16 @@ class SystemImageTest(unittest.TestCase):
             'linux', 'linux-lts', 'pacman', 'fcitx5', 'noto-fonts-cjk', 'linux-firmware'}]
         with self.assertRaisesRegex(Invalid, 'linux-firmware'):
             partition(records)
+
+    def test_applies_the_masked_hook_hostname_default_to_the_image_root(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            apply_package_defaults(root)
+            script = root / 'usr/share/libalpm/scripts/enzimos-retain-package-config'
+            script.parent.mkdir(parents=True)
+            script.write_text("def apply_mdns_default(root):\n"
+                              "    (root / 'applied').write_text(str(root))\n"
+                              "if __name__ == '__main__':\n"
+                              "    raise SystemExit('hook main must not run')\n")
+            apply_package_defaults(root)
+            self.assertEqual((root / 'applied').read_text(), str(root))

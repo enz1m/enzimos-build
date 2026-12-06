@@ -51,7 +51,7 @@ DESKTOP_PREVIEW = {'abseil-cpp', 'adwaita-cursors', 'aom', 'audit', 'brotli', 'b
 
 
 # Exclude GVfs backends that would compete with enzimos-mount for devices and shares.
-EVERYDAY_DEVICES = {'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'avahi',
+EVERYDAY_DEVICES = {'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'avahi', 'nss-mdns',
                     'openssh', 'fuse3', 'sshfs', 'smbclient', 'nfs-utils', 'rclone', 'libmtp',
                     'ifuse', 'libimobiledevice', 'usbmuxd',
                     'networkmanager-openvpn', 'networkmanager-openconnect',

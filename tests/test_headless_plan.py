@@ -124,7 +124,7 @@ class HeadlessPlanTests(unittest.TestCase):
             for packages in [set(original['requested_packages']) - {provider}
                              for provider in ('wf-recorder', 'wayvnc', 'orca', 'speech-dispatcher',
                                               'espeak-ng', 'at-spi2-core', 'unicode-emoji', 'grim', 'slurp', 'libpulse',
-                                              'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'avahi',
+                                              'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'avahi', 'nss-mdns',
                                               'sshfs', 'smbclient', 'libmtp', 'ifuse', 'openssh', 'networkmanager-openvpn',
                                               'networkmanager-openconnect', 'accountsservice', 'python-pillow')]+[
                              set(original['requested_packages']) | {'unreviewed-recorder'}]:

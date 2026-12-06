@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -108,7 +109,15 @@ def build(work, components, *, repo_key, repo_fingerprint, arch, cohort, verific
     if result.returncode or any(marker in (work / 'pacman.log').read_text()
                                 for marker in ('error:', 'ERROR:')):
         raise Invalid(f'package transaction failed: {work / "pacman.log"}')
+    apply_package_defaults(work / 'root')
     seal(work, expected, fast=fast)
+
+
+def apply_package_defaults(root):
+    # The image transaction masks the package-config hook, so apply its hostname default here.
+    script = root / 'usr/share/libalpm/scripts/enzimos-retain-package-config'
+    if script.is_file() and not script.is_symlink():
+        runpy.run_path(str(script), run_name='enzimos_image')['apply_mdns_default'](root)
 
 
 def seal(work, expected, *, fast=False):

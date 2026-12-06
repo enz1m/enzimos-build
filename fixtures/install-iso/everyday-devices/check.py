@@ -57,8 +57,12 @@ def fixture_packages():
 
 
 def foundation():
-    run(['pacman', '-Q', 'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb',
+    run(['pacman', '-Q', 'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'nss-mdns',
          'openssh', 'networkmanager-openvpn', 'networkmanager-openconnect'])
+    hosts = next(line.split() for line in Path('/etc/nsswitch.conf').read_text().splitlines()
+                 if line.startswith('hosts:'))
+    mdns = hosts.index('mdns_minimal')
+    assert hosts[mdns + 1] == '[NOTFOUND=return]' and mdns < hosts.index('dns'), hosts
     run(['cupsd', '-t'])
     run(['firewall-offline-cmd', '--check-config'])
     assert {'enz-mdns-trust', 'enz-mdns-block'} <= set(run(['firewall-cmd', '--get-policies']).stdout.split())
