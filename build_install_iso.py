@@ -38,6 +38,8 @@ MAX_ISO = 12*1024**3
 LIVE_FIREWALL_POLICY = 'etc/firewalld/policies/enzInstallerHelp.xml'
 # Installer files placed in the live root (source name -> path in the root).
 LIVE_FILES = {'enzimos-install.sh': 'usr/lib/enzimos-installer/enzimos-install.sh',
+              'ui-power.sh': 'usr/lib/enzimos-installer/ui-power.sh',
+              'enzimos-drm-handoff-live.conf': 'usr/lib/systemd/system/enzimos-drm-handoff.service.d/90-enzimos-live.conf',
               'live-select.sh': 'usr/lib/enzimos-installer/live-select.sh',
               'installer-session.sh': 'usr/lib/enzimos-installer-ui/installer-session',
               'installer-hyprland.lua': 'usr/share/enzimos-installer-ui/hyprland.lua',
@@ -57,8 +59,10 @@ After=enzimos-installer-ui.service
 
 [Service]
 ExecStartPre=-/usr/bin/timeout 5 /usr/bin/plymouth quit --retain-splash
+ExecStart=
+ExecStart=/usr/lib/enzimos-installer/ui-power.sh daemon %N
 """
-LIVE_POWER_DROPINS = (
+LIVE_POWER_DROPINS = tuple(
     f'usr/lib/systemd/system/plymouth-{action}.service.d/50-enzimos-display-handoff.conf'
     for action in ('reboot', 'poweroff', 'halt')
 )

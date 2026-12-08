@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from build_install_iso import media_boot_entries, media_package_filename
+from build_install_iso import LIVE_POWER_DROPINS, media_boot_entries, media_package_filename
 from signed_install_media import ENROLLMENT_CERTIFICATE, build_uki, pack_efi_image
 
 MENU = """timeout: 5
@@ -29,6 +29,11 @@ MENU = """timeout: 5
 
 
 class MediaBootProfilesTest(unittest.TestCase):
+    def test_plymouth_power_dropins_are_available_to_both_live_stages(self):
+        paths = tuple(LIVE_POWER_DROPINS)
+        self.assertEqual(len(paths), 3)
+        self.assertEqual(tuple(LIVE_POWER_DROPINS), paths)
+
     def test_media_package_filenames_omit_arch_epochs(self):
         self.assertEqual(
             media_package_filename('lib32-example', 'lib32-example-2:1.2.3-4-x86_64.pkg.tar.zst'),
