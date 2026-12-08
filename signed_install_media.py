@@ -130,7 +130,7 @@ def prepare(root, stage, out, kernel, initrd, profiles, key, certificate, shim_d
     for directory in (boot, uki, loader_config):
         directory.mkdir(parents=True)
     (loader_config / 'loader.conf').write_text(
-        'default enzimos.efi\ntimeout 5\neditor no\nauto-entries no\nauto-firmware no\n')
+        'default enzimos.efi\ntimeout menu-hidden\neditor no\nauto-entries no\nauto-firmware no\n')
     version = build_uki(root, artifacts, out, profiles, signed_command)
 
     # Debian shim's compiled second-stage filename is grubx64.efi.
