@@ -117,7 +117,7 @@ cp root/usr/share/enzimos/os-release root/etc/os-release
 # The live boot shows the enzimOS splash, as installed systems do.
 [[ -f root/usr/share/plymouth/themes/enzimos/enzimos.plymouth ]]
 mkdir -p root/etc/plymouth
-printf '[Daemon]\nTheme=enzimos\n' > root/etc/plymouth/plymouthd.conf
+printf '[Daemon]\nTheme=enzimos\nDeviceScale=1\n' > root/etc/plymouth/plymouthd.conf
 chown -R 0:0 root/etc/plymouth root/usr/lib/enzimos-installer root/usr/lib/enzimos-live root/etc/systemd/system root/etc/systemd/user root/etc/hostname root/etc/locale.conf root/etc/sudoers.d root/usr/lib/sysusers.d root/usr/lib/tmpfiles.d
 chown -h 0:0 root/etc/localtime
 """
