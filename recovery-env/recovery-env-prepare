@@ -60,7 +60,9 @@ if [[ $(blkid -s TYPE -o value "$root") == crypto_LUKS ]]; then
 			fi
 			rm -f "$state/unlock-failures"
 		else
-			systemctl start systemd-ask-password-console.path
+			if ! plymouth --ping; then
+		systemctl start systemd-ask-password-console.path
+	fi
 			if ! /usr/lib/systemd/systemd-cryptsetup attach enzimos-crypt "$root" - tries=3; then
 				record_locked
 				echo "recovery: the installation stays locked"

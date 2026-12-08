@@ -113,7 +113,7 @@ def sha(path):
 ENTRY = """title   enzimOS Recovery
 linux   /enzimos/recovery-env/vmlinuz
 initrd  /enzimos/recovery-env/initrd.img
-options rd.systemd.wants=enzimos-recovery-env-root.service rd.systemd.gpt_auto=no systemd.firstboot=no quiet loglevel=3
+options rd.systemd.wants=enzimos-recovery-env-root.service rd.systemd.gpt_auto=no systemd.firstboot=no quiet splash plymouth.ignore-serial-consoles loglevel=3 rd.systemd.show_status=error systemd.show_status=error vt.global_cursor_default=0
 """
 
 

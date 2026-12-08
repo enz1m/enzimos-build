@@ -14,7 +14,7 @@ import sys
 
 DATA = Path('/usr/lib/enzimos/recovery-env')
 ROOTS = (
-    'base', 'linux', 'mkinitcpio', 'enzimos-greetd', 'sudo', 'pam', 'shadow',
+    'base', 'linux', 'mkinitcpio', 'plymouth', 'enzimos-greetd', 'sudo', 'pam', 'shadow',
     'networkmanager', 'iproute2', 'iputils', 'openssh', 'cifs-utils', 'cryptsetup', 'btrfs-progs',
     'dosfstools', 'exfatprogs', 'ntfs-3g', 'e2fsprogs', 'restic', 'mesa', 'vulkan-icd-loader',
     'noto-fonts', 'ttf-dejavu', 'fontconfig', 'linux-firmware-intel', 'linux-firmware-amdgpu',
@@ -31,6 +31,7 @@ ROOTS = (
 DESKTOP_PATHS = (
     'usr/bin/enzimos-recovery', 'usr/bin/enzimos-recovery-session',
     'usr/lib/enzimos-recovery-compositor', 'usr/share/enzimos-recovery',
+    'usr/share/plymouth/themes/enzimos', 'etc/plymouth/plymouthd.conf',
     'usr/lib/sysusers.d/enzimos-recovery.conf', 'usr/lib/tmpfiles.d/enzimos-recovery.conf',
 )
 PUBLIC_CONFIG = (
@@ -56,7 +57,6 @@ UNITS = {
     'multi-user.target.wants/systemd-resolved.service': 'systemd-resolved.service',
 }
 MASK = (
-    'plymouth-start.service', 'plymouth-quit.service', 'plymouth-quit-wait.service',
     'systemd-firstboot.service', 'getty@tty1.service', 'autovt@tty1.service',
     'systemd-ask-password-wall.service', 'systemd-ask-password-wall.path',
     'snapper-cleanup.timer', 'snapper-timeline.timer', 'fstrim.timer',
