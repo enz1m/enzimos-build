@@ -51,6 +51,17 @@ LIVE_FILES = {'enzimos-install.sh': 'usr/lib/enzimos-installer/enzimos-install.s
               'enzimos-installer.service': 'usr/lib/systemd/system/enzimos-installer.service',
               'enzimos-installer-serial.service': 'usr/lib/systemd/system/enzimos-installer-serial.service',
               'enzimos-installer-ui.service': 'usr/lib/systemd/system/enzimos-installer-ui.service'}
+LIVE_POWER_DROPIN = """# SPDX-License-Identifier: MIT
+[Unit]
+After=enzimos-installer-ui.service
+
+[Service]
+ExecStartPre=-/usr/bin/timeout 5 /usr/bin/plymouth quit --retain-splash
+"""
+LIVE_POWER_DROPINS = (
+    f'usr/lib/systemd/system/plymouth-{action}.service.d/50-enzimos-display-handoff.conf'
+    for action in ('reboot', 'poweroff', 'halt')
+)
 # Packages the live system itself never needs (they stay on the medium for the target).
 LIVE_EXCLUDE = {'nvidia-open', 'nvidia-open-lts', 'nvidia-utils', 'linux-lts', 'linux-firmware-nvidia',
                 'restic', 'flatpak', 'gnome-keyring', 'oo7'}
@@ -147,6 +158,10 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
                      '-d', work/'root', system_image/'live.sfs'], out, 'live-tools-root', 1800)
         run_command(fake(LIVE_SETUP, False), out, 'live-root', 1800)
     root = work/'root'
+    for path in LIVE_POWER_DROPINS:
+        dropin = root/path
+        dropin.parent.mkdir(parents=True, exist_ok=True)
+        dropin.write_text(LIVE_POWER_DROPIN)
     policy = root / LIVE_FIREWALL_POLICY
     policy.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(Path(__file__).with_name('installer-help-firewall.xml'), policy)
@@ -174,6 +189,7 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
         if dev_access.key() is not None:
             raise Invalid('shared image media do not include developer login access')
         overlay = set(LIVE_FILES.values()) | {
+            *LIVE_POWER_DROPINS,
             LIVE_FIREWALL_POLICY,
             'usr/lib/enzimos-installer/VERSION', 'etc/fstab', 'etc/hostname', 'etc/locale.conf',
             'etc/os-release', 'etc/localtime', 'etc/resolv.conf', 'etc/plymouth/plymouthd.conf',
