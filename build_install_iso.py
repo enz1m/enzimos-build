@@ -273,6 +273,11 @@ def build_media_initrd(root, artifacts, media, out, kernel, signed, shared=False
     return initrd
 
 
+# The live power helper and display holder run only with this option; it keeps
+# the last terminal free of fbcon so Restart can stay graphical.
+LIVE_HANDOFF_OPTION = 'fbcon=vc:2-62,nodefer'
+
+
 def media_boot_entries(menu):
     names = (
         ('Install enzimOS', 'install', 'Install'),
@@ -285,6 +290,10 @@ def media_boot_entries(menu):
         cmdline = re.search(r'^\s+cmdline: (.+)$', entries.get(entry, ''), re.MULTILINE)
         if cmdline is None:
             raise Invalid(f'missing kernel command line for {entry}')
+        graphical = LIVE_HANDOFF_OPTION in cmdline[1].split()
+        if graphical != (name == 'install'):
+            raise Invalid(f'{entry} must {"" if name == "install" else "not "}'
+                          f'pass {LIVE_HANDOFF_OPTION}')
         profiles.append((name, title, cmdline[1]))
     return menu.replace('/boot/enzimos-rescue.img', '/boot/enzimos-live.img'), profiles
 

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from build_install_iso import LIVE_POWER_DROPINS, media_boot_entries, media_package_filename
+from build_install_iso import Invalid, LIVE_HANDOFF_OPTION, LIVE_POWER_DROPINS, media_boot_entries, media_package_filename
 from signed_install_media import ENROLLMENT_CERTIFICATE, build_uki, pack_efi_image
 
 MENU = """timeout: 5
@@ -14,7 +14,7 @@ MENU = """timeout: 5
 /Install enzimOS
     path: boot():/boot/vmlinuz-linux
     module_path: boot():/boot/enzimos-live.img
-    cmdline: quiet
+    cmdline: quiet fbcon=vc:2-62,nodefer
 
 /Install enzimOS (text mode)
     path: boot():/boot/vmlinuz-linux
@@ -52,6 +52,15 @@ class MediaBootProfilesTest(unittest.TestCase):
             self.assertIn(f'cmdline: {options}\n', menu)
         self.assertIn('enzimos.text', profiles[1][2])
         self.assertIn('rdinit=', profiles[2][2])
+
+    def test_only_the_graphical_profile_scopes_the_live_terminal(self):
+        _, profiles = media_boot_entries(MENU)
+        self.assertEqual([LIVE_HANDOFF_OPTION in options.split() for _, _, options in profiles],
+                         [True, False, False])
+        with self.assertRaises(Invalid):
+            media_boot_entries(MENU.replace(' fbcon=vc:2-62,nodefer', '', 1))
+        with self.assertRaises(Invalid):
+            media_boot_entries(MENU.replace('quiet enzimos.text', 'quiet enzimos.text fbcon=vc:2-62,nodefer'))
 
     def test_signs_one_image_with_shared_kernel_and_initrd(self):
         _, profiles = media_boot_entries(MENU)
