@@ -63,6 +63,36 @@ class LayoutPairingTest(unittest.TestCase):
                            {'revision': revisions[1]})
         require_paired_layout(installer, archive, packages)
 
+    def test_staged_layout_adds_new_live_installer_files_only(self):
+        layout = self.directory / 'stage' / Path(LAYOUT_REVISIONS).parent
+        layout.mkdir(parents=True)
+        (layout / 'source-revisions.json').write_text(json.dumps({}))
+        sources = {}
+        for name in ('enzimos-installer', 'enzimos-packages'):
+            source = self.directory / name
+            (source / 'live').mkdir(parents=True)
+            git(source, 'init', '-q')
+            for relative, body in (('live/known.sh', 'current'), ('live/added.sh', 'new'), ('other/extra', 'x')):
+                (source / relative).parent.mkdir(exist_ok=True)
+                (source / relative).write_text(body)
+            (source / 'live/added.sh').chmod(0o775)
+            (source / 'live/known.sh').chmod(0o664)
+            git(source, 'add', '.')
+            git(source, '-c', 'user.name=Layout Test', '-c', 'user.email=test@example.invalid',
+                '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture payload')
+            (layout / name / 'live').mkdir(parents=True)
+            (layout / name / 'live/known.sh').write_text('previous')
+            sources[name] = source
+        stage(layout, sources['enzimos-installer'], sources['enzimos-packages'])
+        installer, packages = layout / 'enzimos-installer', layout / 'enzimos-packages'
+        self.assertEqual((installer / 'live/known.sh').read_text(), 'current')
+        self.assertEqual((installer / 'live/added.sh').read_text(), 'new')
+        self.assertEqual((installer / 'live/added.sh').stat().st_mode & 0o777, 0o755)
+        self.assertEqual((installer / 'live/known.sh').stat().st_mode & 0o777, 0o644)
+        self.assertFalse((installer / 'other/extra').exists())
+        self.assertEqual((packages / 'live/known.sh').read_text(), 'current')
+        self.assertFalse((packages / 'live/added.sh').exists())
+
     def test_refuses_layout_left_on_an_earlier_installer_revision(self):
         layout = package(self.directory, 'layout', LAYOUT_REVISIONS,
                          {'enzimos-installer': 'a' * 40, 'enzimos-packages': 'c' * 40})

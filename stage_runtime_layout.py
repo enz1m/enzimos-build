@@ -13,6 +13,11 @@ def git(source, *arguments):
     return subprocess.check_output(['git', '-C', source, *arguments], text=True).strip()
 
 
+# Directories whose every tracked file belongs in the layout: the ISO assembler installs the live
+# installer files from here, so a file added to the installer must be added, not only refreshed.
+COMPLETE_DIRECTORIES = {'enzimos-installer': ('live',)}
+
+
 def stage(layout, installer, packages):
     receipt = layout / 'source-revisions.json'
     revisions = json.loads(receipt.read_text())
@@ -25,6 +30,11 @@ def stage(layout, installer, packages):
         if not members:
             raise ValueError(f'{name} layout payload is missing')
         revision = git(source, 'rev-parse', 'HEAD')
+        for directory in COMPLETE_DIRECTORIES.get(name, ()):
+            for relative in git(source, 'ls-files', '-z', '--', directory).split('\0'):
+                destination = tree / relative
+                if relative and destination not in members:
+                    members.append(destination)
         for destination in members:
             relative = destination.relative_to(tree)
             git(source, 'ls-files', '--error-unmatch', '--', relative)
@@ -34,7 +44,10 @@ def stage(layout, installer, packages):
             overlays.append((member, destination))
         revisions[name] = revision
     for member, destination in overlays:
+        destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(member, destination)
+        # The checkout's umask must not reach the package: keep only the executable bit.
+        destination.chmod(0o755 if member.stat().st_mode & 0o100 else 0o644)
     receipt.write_text(json.dumps(revisions, indent=2) + '\n')
 
 
