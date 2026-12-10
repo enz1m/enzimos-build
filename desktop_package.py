@@ -46,7 +46,7 @@ def unpack(package, destination):
             target = destination / path
             if target.parent.resolve() != target.parent or target.is_symlink():
                 raise Invalid(f'desktop payload crosses a symbolic link: {name}')
-            if member.isdir() and member.mode == 0o755:
+            if member.isdir() and (member.mode == 0o755 or (name.rstrip('/') == 'etc/sudoers.d' and member.mode == 0o750)):
                 target.mkdir(parents=True, exist_ok=True)
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
