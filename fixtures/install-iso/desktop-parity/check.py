@@ -46,6 +46,7 @@ extension = Path('/usr/share/accountsservice/interfaces/com.endlessm.ParentalCon
 assert extension.is_symlink() and str(extension.readlink()) == '../../dbus-1/interfaces/' + extension.name
 providers = ['enzimos-keyring', 'libsecret', 'libmalcontent', 'noto-fonts-cjk', 'fcitx5',
              'fcitx5-gtk', 'fcitx5-qt', 'fcitx5-chinese-addons', 'fcitx5-mozc',
+             'fcitx5-rime', 'fcitx5-hangul',
              'udisks2', 'gst-plugins-base', 'gst-plugins-good', 'gst-plugins-ugly',
              'gst-plugin-pipewire', 'gst-libav', 'colord', 'enzimos-activity-service', 'enzimos-update-client']
 command(['pacman', '-Q', *providers])

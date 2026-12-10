@@ -76,7 +76,7 @@ installed = dict(line.split(" ", 1) for line in subprocess.check_output(["pacman
 assert installed == expected
 PYTHON
     '
-    check shared-image-input-packages 'pacman -Q linux linux-lts fcitx5 noto-fonts-cjk && ! pacman -Q fcitx5-chinese-addons && ! pacman -Q lib32-nvidia-utils'
+    check shared-image-input-packages 'pacman -Q linux linux-lts fcitx5 fcitx5-rime fcitx5-hangul noto-fonts-cjk && ! pacman -Q fcitx5-chinese-addons && ! pacman -Q lib32-nvidia-utils'
     check live-overlay-absent '! id enzimos-live && [[ ! -e /etc/sudoers.d/enzimos-live && ! -e /usr/lib/enzimos-live/overlay.tar ]] && ! grep -q "^tmpfs /run " /etc/fstab'
     pacman -Qkk > /var/log/enzimos-firstboot-qkk.log 2>&1
     check shared-image-owned-files '! grep -q "^[^ ]*: .* [1-9][0-9]* altered files" /var/log/enzimos-firstboot-qkk.log'

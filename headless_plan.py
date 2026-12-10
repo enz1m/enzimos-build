@@ -61,11 +61,16 @@ EVERYDAY_DEVICES = {'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ip
                     'networkmanager-vpn-plugin-pptp', 'networkmanager-strongswan', 'strongswan',
                     # Drivers for printers without driverless (IPP Everywhere) support:
                     # older Epson, Canon, HP, Brother and Lexmark models.
-                    'gutenprint'}
+                    'gutenprint',
+                    # Driverless scanning (eSCL/WSD over the network, IPP-over-USB through
+                    # ipp-usb) and its one foreign GUI application, Document Scanner.
+                    'sane', 'sane-airscan', 'simple-scan'}
 
 # Reviewed desktop integration providers; no additional foreign GUI application.
 DESKTOP_INTEGRATION = { 'libsecret', 'libmalcontent', 'fcitx5', 'fcitx5-gtk',
                        'fcitx5-qt', 'fcitx5-chinese-addons', 'fcitx5-mozc', 'noto-fonts-cjk',
+                       # Chinese (Rime) and Korean engines; Fcitx runs only for accounts that use one.
+                       'fcitx5-rime', 'fcitx5-hangul',
                        'udisks2', 'gst-plugins-base', 'gst-plugins-good',
                        'gst-plugins-ugly', 'gst-plugin-pipewire', 'gst-libav', 'colord', 'wf-recorder', 'wayvnc', 'grim', 'slurp', 'libpulse',
                        'orca', 'speech-dispatcher', 'espeak-ng', 'at-spi2-core', 'unicode-emoji',
