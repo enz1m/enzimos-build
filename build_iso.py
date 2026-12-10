@@ -89,7 +89,7 @@ MINIMUM_COMPONENTS = {
     'enzimos-rust-packages': '0.2.1-49',
 }
 MINIMUM_INSTALLER = '0.2.3-26'
-MINIMUM_LAYOUT = '0.1.0-35'
+MINIMUM_LAYOUT = '0.1.0-37'
 INSTALLER_RECEIPT = 'usr/share/enzimos/rust-candidates/installer/build.json'
 LAYOUT_REVISIONS = 'usr/share/enzimos-iso/runtime-layout/source-revisions.json'
 PACKAGES_RECEIPT = 'usr/share/enzimos/rust-candidates/packages/build.json'
