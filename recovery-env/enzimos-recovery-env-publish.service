@@ -10,8 +10,10 @@ After=local-fs.target enzimos-recovery-image.service
 Type=notify
 NotifyAccess=all
 ExecStart=/usr/lib/enzimos/recovery-env-publish
-TimeoutStartSec=20min
-RuntimeMaxSec=20min
+# A first build on a slow or busy machine can take most of an hour; stopping
+# it only guarantees the same build again at the next boot.
+TimeoutStartSec=3h
+RuntimeMaxSec=4h
 Nice=15
 IOSchedulingClass=idle
 CPUWeight=10
