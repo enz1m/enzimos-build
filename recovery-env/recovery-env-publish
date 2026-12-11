@@ -14,8 +14,19 @@ live_gate=/usr/lib/enzimos-native/enzimos-live-gate
 db_lock=/var/lib/pacman/db.lck
 [[ -d $esp/loader/entries ]] || exit 0
 
+no_space() {
+    printf 'Recovery environment could not be updated: not enough space on the boot partition (%s bytes needed, %s free). The update itself is not affected.\n' "$1" "$2" >&2
+}
 case ${1:-} in
     --schedule)
+        # Tell a Pacman user now when the last attempt found no room.
+        if [[ -r $state/space-needed ]]; then
+            needed=$(< "$state/space-needed")
+            free=$(df -B1 --output=avail "$esp" | tail -n 1)
+            if [[ $needed =~ ^[0-9]+$ ]] && (( free < needed )); then
+                no_space "$needed" "$free"
+            fi
+        fi
         # The service retries at the next boot if it cannot be started now.
         if [[ -d /run/systemd/system ]]; then
             systemctl --no-block start enzimos-recovery-env-publish.service || :
@@ -135,6 +146,46 @@ clear_slot() {
     sync -f "$esp"
 }
 
+# Free ESP space for a new copy: retire legacy boot files, then let the live
+# gate drop old restore points it may remove. Without enough room the refresh
+# is skipped (exit 78) and recorded, so later boots do not rebuild for nothing.
+make_room() {
+    local needed=$1 free status
+    free=$(df -B1 --output=avail "$esp" | tail -n 1)
+    if (( free < needed )); then
+        for _ in {1..120}; do
+            if "$policy" boot-retire auto; then
+                break
+            else
+                status=$?
+                (( status == 75 )) || exit "$status"
+                sleep 1
+            fi
+        done
+        recheck_inventory
+        free=$(df -B1 --output=avail "$esp" | tail -n 1)
+        if (( free < needed )) && [[ -x $live_gate ]]; then
+            for _ in {1..120}; do
+                if "$live_gate" reserve-recovery-publication "$needed"; then
+                    break
+                else
+                    status=$?
+                    (( status == 75 )) || break
+                    sleep 1
+                fi
+            done
+            recheck_inventory
+            free=$(df -B1 --output=avail "$esp" | tail -n 1)
+        fi
+    fi
+    if (( free < needed )); then
+        no_space "$needed" "$free"
+        printf '%s\n' "$needed" > "$state/space-needed.new"
+        mv -f "$state/space-needed.new" "$state/space-needed"
+        return 1
+    fi
+}
+
 work=$(mktemp -d "$state/build.XXXXXXXX")
 trap 'find "$work" -xdev -depth -delete' EXIT
 builder=$data/build-from-system.py
@@ -164,6 +215,14 @@ if [[ -n $published ]] && "$builder" --matches "$state/publication.json" "$work/
     exit 0
 fi
 
+# A copy that did not fit last time is not rebuilt until there is room for it.
+if [[ -r $state/space-needed ]]; then
+    recorded=$(< "$state/space-needed")
+    if [[ $recorded =~ ^[0-9]+$ ]] && ! make_room "$recorded"; then
+        ready
+        exit 78
+    fi
+fi
 mkdir "$work/images"
 unshare --mount --propagation private env -i PATH=/usr/bin LANG=C.UTF-8 TZ=UTC \
     "$builder" "$work/root" "$work/images" "$src" "$state/artifacts.json"
@@ -200,37 +259,11 @@ if [[ $changed == true || -z $published ]]; then
         initrd=$(stat -c %s "${sources[1]}")
         needed=$((needed + kernel + initrd + 16 * 1024 * 1024))
     fi
-    free=$(df -B1 --output=avail "$esp" | tail -n 1)
-    if (( free < needed )); then
-        for _ in {1..120}; do
-            if "$policy" boot-retire auto; then
-                break
-            else
-                status=$?
-                (( status == 75 )) || exit "$status"
-                sleep 1
-            fi
-        done
-        recheck_inventory
-        free=$(df -B1 --output=avail "$esp" | tail -n 1)
-        if (( free < needed )) && [[ -x $live_gate ]]; then
-            for _ in {1..120}; do
-                if "$live_gate" reserve-recovery-publication "$needed"; then
-                    break
-                else
-                    status=$?
-                    (( status == 75 )) || break
-                    sleep 1
-                fi
-            done
-            recheck_inventory
-            free=$(df -B1 --output=avail "$esp" | tail -n 1)
-        fi
-        if (( free < needed )); then
-            printf 'Recovery publication needs %s bytes for a second copy, with %s available on the ESP.\n' "$needed" "$free" >&2
-            exit 78
-        fi
+    if ! make_room "$needed"; then
+        ready
+        exit 78
     fi
+    rm -f -- "$state/space-needed"
     mkdir "$dst"
     for index in "${!images[@]}"; do
         cp "${sources[index]}" "$dst/${images[index]}"

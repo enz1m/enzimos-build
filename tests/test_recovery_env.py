@@ -264,9 +264,21 @@ fi
     def test_shortage_preserves_the_old_recovery(self):
         result = self.publish()
         self.assertEqual(result.returncode, 78, result.stderr)
-        self.assertIn('for a second copy', result.stderr)
+        self.assertIn('not enough space on the boot partition', result.stderr)
         self.assertEqual(self.entry.read_text(), self.old)
         self.assertFalse(self.legacy.with_name('recovery-env-a').exists())
+
+    def test_recorded_shortage_skips_the_build_until_there_is_room(self):
+        self.assertEqual(self.publish().returncode, 78)
+        builds = self.events.read_text().split().count('build')
+        again = self.publish()
+        self.assertEqual(again.returncode, 78, again.stderr)
+        self.assertEqual(self.events.read_text().split().count('build'), builds)
+        self.available.write_text('4194304\n')
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.events.read_text().split().count('build'), builds + 1)
+        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
 
     def test_interrupted_copy_leaves_old_images_and_retries(self):
         self.available.write_text('4194304\n')
