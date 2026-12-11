@@ -73,10 +73,9 @@ COMPONENTS = (
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
     'enzimos-desktop-runtime', 'enzimos-iso-runtime-layout', 'pacman',
 )
-SURFACE_TOUCH = 'enzimos-ipts-dkms'
-SURFACE_ARCH = ('dkms', 'linux-headers', 'linux-lts-headers')
 CUPS_PACKAGES = ('cups', 'libcups')
-OPTIONAL_COMPONENTS = ('enzimos-xdg-desktop-portal-hyprland', SURFACE_TOUCH, *CUPS_PACKAGES)
+# Hardware drivers are downloaded after installation, so the media carry none of them.
+OPTIONAL_COMPONENTS = ('enzimos-xdg-desktop-portal-hyprland', *CUPS_PACKAGES)
 BUILDER = 'enzimos-builder'
 INSIDE = Path('/work')
 
@@ -458,13 +457,13 @@ def requested_packages(components):
     for record in components.values():
         native.update(bare(p) for p in record['provides'])
     for name, record in components.items():
-        if name in ('enzimos-iso-runtime-layout', SURFACE_TOUCH):
+        if name == 'enzimos-iso-runtime-layout':
             continue
         names.update(d for d in record['depends'] if bare(d) not in native)
     return sorted(names - OMIT)
 
 
-def resolve_arch(work, mirror, requested, *, surface_touch=False):
+def resolve_arch(work, mirror, requested):
     """Resolve and download the newest Arch packages; write the cohort the assembler reads."""
     plan = work / 'plan'
     if plan.exists():
@@ -494,18 +493,7 @@ def resolve_arch(work, mirror, requested, *, surface_touch=False):
                             'download_bytes_from_metadata': int(size), 'sha256_from_metadata': checksum}
         return records
 
-    base = resolve(requested)
-    records = base
-    if surface_touch:
-        records = resolve([*requested, *SURFACE_ARCH])
-        if set(SURFACE_ARCH) & base.keys() or any(records.get(name) != record for name, record in base.items()):
-            raise SystemExit('the IPTS dependency cohort changes the base Arch package plan')
-        for kernel in ('linux', 'linux-lts'):
-            if records[kernel]['version'] != records[kernel + '-headers']['version']:
-                raise SystemExit(f'{kernel} and its IPTS build headers differ')
-        for name in records.keys() - base.keys():
-            records[name]['surface_touch_only'] = True
-    records = list(records.values())
+    records = list(resolve(requested).values())
     log(f'{len(records)} Arch packages resolved')
     cohort = work / 'cohort'
     packages = cohort / 'packages'
@@ -589,7 +577,7 @@ def prepare_system_image(work, components, *, fast=False):
         raise ValueError('the enzimOS pacman must cover the verified Arch pacman version')
     del base['pacman']
     native = {name: record for name, record in components.items()
-              if name not in ('enzimos-iso-runtime-layout', SURFACE_TOUCH)}
+              if name != 'enzimos-iso-runtime-layout'}
     image = work / 'build/system-image'
     build(image, native, repo_key=work / 'enzimos/enzimos-packages.asc',
           repo_fingerprint=ENZIMOS_KEY, arch=base, cohort=cohort,
@@ -600,8 +588,7 @@ def inside(options):
     work = INSIDE
     options = json.loads(options)
     components = enzimos_packages(work, options['enzimos_url'])
-    resolve_arch(work, options['arch_mirror'], requested_packages(components),
-                 surface_touch=SURFACE_TOUCH in components)
+    resolve_arch(work, options['arch_mirror'], requested_packages(components))
     for name in ('flathub.flatpakrepo',):
         fetch(FLATHUB_DESCRIPTOR, work / name)
     run('chown', '-R', f'{BUILDER}:{BUILDER}', work / 'cohort', work / 'enzimos', work / 'flathub.flatpakrepo',
@@ -653,7 +640,6 @@ def assemble(options):
     desktop_package = packages.pop('enzimos-desktop-runtime')
     layout = extract_data(packages.pop('enzimos-iso-runtime-layout'), build / 'runtime-layout', 'runtime-layout')
     packages.pop('enzimos-recovery-env')
-    surface_touch = packages.pop(SURFACE_TOUCH, None)
     log('writing component reports from the published packages')
     iso_reports.require_rolling_update_client(packages['enzimos-update-client'])
     reports = iso_reports.write(build / 'reports', packages)
@@ -677,7 +663,7 @@ def assemble(options):
     report = build_install_iso.build(
         None, cohort, policy, cohort / 'keyring', cohort / 'trust-lock.json', build / 'iso', label,
         app_builds=apps, runtime_repos=layout,
-        surface_touch_package=surface_touch, desktop_package=desktop_package,
+        desktop_package=desktop_package,
         system_image=build / 'system-image', **flatpak, **secure, **reports)
     iso = Path(report['iso'])
     (build / 'result.json').write_text(json.dumps({
