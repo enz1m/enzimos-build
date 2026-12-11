@@ -53,3 +53,9 @@ class SystemImageTest(unittest.TestCase):
                               "    raise SystemExit('hook main must not run')\n")
             apply_package_defaults(root)
             self.assertEqual((root / 'applied').read_text(), str(root))
+            script.write_text("def apply_mdns_default(root):\n"
+                              "    (root / 'mdns').touch()\n"
+                              "def apply_sane_default(root):\n"
+                              "    (root / 'sane').touch()\n")
+            apply_package_defaults(root)
+            self.assertTrue((root / 'mdns').exists() and (root / 'sane').exists())

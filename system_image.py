@@ -114,10 +114,14 @@ def build(work, components, *, repo_key, repo_fingerprint, arch, cohort, verific
 
 
 def apply_package_defaults(root):
-    # The image transaction masks the package-config hook, so apply its hostname default here.
+    # The image transaction masks the package-config hook, so apply its
+    # defaults here, as upgrades get them from the hook.
     script = root / 'usr/share/libalpm/scripts/enzimos-retain-package-config'
     if script.is_file() and not script.is_symlink():
-        runpy.run_path(str(script), run_name='enzimos_image')['apply_mdns_default'](root)
+        steps = runpy.run_path(str(script), run_name='enzimos_image')
+        for name in ('apply_mdns_default', 'apply_sane_default'):
+            if name in steps:
+                steps[name](root)
 
 
 def seal(work, expected, *, fast=False):
