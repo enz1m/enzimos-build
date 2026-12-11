@@ -16,8 +16,9 @@ db_lock=/var/lib/pacman/db.lck
 
 case ${1:-} in
     --schedule)
+        # The service retries at the next boot if it cannot be started now.
         if [[ -d /run/systemd/system ]]; then
-            systemctl --no-block start enzimos-recovery-env-publish.service
+            systemctl --no-block start enzimos-recovery-env-publish.service || :
         fi
         exit 0
         ;;

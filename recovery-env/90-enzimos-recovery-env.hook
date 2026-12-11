@@ -17,4 +17,4 @@ Target = enzimos-desktop-runtime-v2
 [Action]
 Description = Scheduling publication of the enzimOS Recovery environment...
 When = PostTransaction
-Exec = /usr/lib/enzimos/recovery-env-publish --schedule
+Exec = /usr/bin/sh -c '/usr/lib/enzimos/recovery-env-publish --schedule || { s=$?; echo "enzimOS: recovery environment scheduling failed with status $s; continuing" >&2; logger -t enzimos-package-step -p user.warning "recovery environment scheduling failed with status $s" 2>/dev/null; }; exit 0'
