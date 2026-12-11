@@ -13,7 +13,7 @@ import tempfile
 from urllib.request import urlopen
 
 from build_install_iso import (
-    ENZIMOS_DESCRIPTOR_SHA256, OFFICIAL_FLATPAK_MEDIA, require_runtime_graphics,
+    ENZIMOS_DESCRIPTOR_SHA256, GL, OFFICIAL_FLATPAK_MEDIA, VAAPI_INTEL, require_runtime_graphics,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -70,16 +70,18 @@ def prepare(output, flathub_descriptor, sideloads):
         for ref in list(flathub_refs):
             if ref.startswith('org.freedesktop.Platform/x86_64/'):
                 branch = ref.rsplit('/', 1)[-1]
-                for suffix in ('', '-extra'):
-                    gl = f'org.freedesktop.Platform.GL.default/x86_64/{branch}{suffix}'
-                    if gl not in flathub_refs:
-                        run(env, *install, 'flathub', 'runtime/' + gl)
-                        flathub_refs.append(gl)
+                # Mesa GL in both flavours, and the Intel video decoders, which
+                # Flatpak fetches only online, as a related ref of the Platform.
+                for extension in (f'{GL}/x86_64/{branch}', f'{GL}/x86_64/{branch}-extra',
+                                  f'{VAAPI_INTEL}/x86_64/{branch}'):
+                    if extension not in flathub_refs:
+                        run(env, *install, 'flathub', 'runtime/' + extension)
+                        flathub_refs.append(extension)
 
         # The enzimOS transaction needs a single complete mirror. Flathub’s
-        # sibling mirror only needs the GL refs it can preinstall separately.
+        # sibling mirror only needs the graphics refs it can preinstall separately.
         graphics = ['runtime/' + ref for ref in flathub_refs
-                    if ref.startswith('org.freedesktop.Platform.GL.default/')]
+                    if ref.startswith((f'{GL}/', f'{VAAPI_INTEL}/'))]
         for directory, selection in (
             (enzimos, [*refs, *graphics]),
             (flathub, graphics),

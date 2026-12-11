@@ -132,13 +132,15 @@ class FlatpakMediaTests(unittest.TestCase):
             path.write_text('0' * 64 + '\n')
         platform = 'runtime/org.freedesktop.Platform/x86_64/26.08'
         gl = 'runtime/org.freedesktop.Platform.GL.default/x86_64/26.08'
+        va = 'runtime/org.freedesktop.Platform.VAAPI.Intel/x86_64/26.08'
         flathub = source(self.root, 'fh', 'flathub.flatpakrepo', [FLATHUB_APP])
         for name, refs, collection, accepted in (
-            ('complete', [platform, gl, gl + '-extra'], 'org.flathub.Stable', True),
+            ('complete', [platform, gl, gl + '-extra', va], 'org.flathub.Stable', True),
             ('apps-only', [], 'org.flathub.Stable', True),
-            ('without-gl', [platform], 'org.flathub.Stable', False),
-            ('without-extra', [platform, gl], 'org.flathub.Stable', False),
-            ('wrong-collection', [platform, gl, gl + '-extra'], 'org.enzimos.Apps', False),
+            ('without-gl', [platform, va], 'org.flathub.Stable', False),
+            ('without-extra', [platform, gl, va], 'org.flathub.Stable', False),
+            ('without-vaapi', [platform, gl, gl + '-extra'], 'org.flathub.Stable', False),
+            ('wrong-collection', [platform, gl, gl + '-extra', va], 'org.enzimos.Apps', False),
         ):
             with self.subTest(name=name):
                 ours = source(self.root, name, 'enzimos.flatpakrepo', [BROWSER],

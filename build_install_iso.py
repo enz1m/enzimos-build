@@ -427,16 +427,21 @@ def live_menu(menu, development):
         raise Invalid('live boot menu has no "Install enzimOS" entry to mark')
     return marked
 
+GL = 'org.freedesktop.Platform.GL.default'
+VAAPI_INTEL = 'org.freedesktop.Platform.VAAPI.Intel'
+
+
 def require_runtime_graphics(repo):
-    """Require both Mesa GL.default refs alongside each Flathub Platform runtime."""
+    """Require both Mesa GL.default refs and the Intel VA-API drivers alongside
+    each Flathub Platform runtime."""
     root = repo/'refs/mirrors/org.flathub.Stable/runtime'
-    extensions = root/'org.freedesktop.Platform.GL.default'
     for ref in sorted((root/'org.freedesktop.Platform').glob('*/*')):
         if not ref.is_file():
             continue
         arch, branch = ref.parent.name, ref.name
-        missing = [name for name in (branch, branch + '-extra')
-                   if not (extensions/arch/name).is_file()]
+        missing = [f'{extension}/{name}' for extension, name in
+                   ((GL, branch), (GL, branch + '-extra'), (VAAPI_INTEL, branch))
+                   if not (root/extension/arch/name).is_file()]
         if missing:
             raise Invalid(f'offline Flatpak runtime org.freedesktop.Platform/{arch}/{branch} '
                           f'lacks graphics extensions: {", ".join(missing)}')
