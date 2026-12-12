@@ -13,7 +13,7 @@ import tempfile
 from urllib.request import urlopen
 
 from build_install_iso import (
-    ENZIMOS_DESCRIPTOR_SHA256, GL, OFFICIAL_FLATPAK_MEDIA, VAAPI_INTEL, require_runtime_graphics,
+    ENZIMOS_DESCRIPTOR_SHA256, OFFICIAL_FLATPAK_MEDIA, offline_refs, verify_offline_refs,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -34,7 +34,11 @@ def prepare(output, flathub_descriptor, sideloads):
         raise ValueError(f'Choose a new output directory: {output}')
     with tempfile.TemporaryDirectory(prefix='.flatpak-media-', dir=output.parent) as temporary:
         root = Path(temporary)
-        env = os.environ | {
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith(('FLATPAK_', 'LC_', 'OSTREE_'))} | {
+            'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8', 'LANGUAGE': 'en', 'TZ': 'UTC',
+            'FLATPAK_USER_DIR': str(root / 'user'),
+            'FLATPAK_GL_DRIVERS': 'default',
             'FLATPAK_SYSTEM_DIR': str(root / 'system'),
             'FLATPAK_CONFIG_DIR': str(root / 'etc'),
             'XDG_DATA_HOME': str(root / 'data'),
@@ -61,41 +65,25 @@ def prepare(output, flathub_descriptor, sideloads):
             run(env, 'remote-modify', '--user', f'--collection-id={collection}', name)
 
         cached = [f'--sideload-repo={source.resolve(strict=True)}' for source in sideloads]
-        install = ['install', '--user', '--noninteractive', '--arch=x86_64', *cached]
-        refs = [f'app/{app}/x86_64/stable' for app in apps]
-        run(env, *install, 'enzimos', *refs)
-        runtimes = run(env, 'list', '--user', '--runtime', '--columns=ref,origin', capture=True)
-        flathub_refs = [ref for ref, origin in (line.split('\t') for line in runtimes.splitlines())
-                        if origin == 'flathub' and '.Locale/' not in ref]
-        for ref in list(flathub_refs):
-            if ref.startswith('org.freedesktop.Platform/x86_64/'):
-                branch = ref.rsplit('/', 1)[-1]
-                # Mesa GL in both flavours, and the Intel video decoders, which
-                # Flatpak fetches only online, as a related ref of the Platform.
-                for extension in (f'{GL}/x86_64/{branch}', f'{GL}/x86_64/{branch}-extra',
-                                  f'{VAAPI_INTEL}/x86_64/{branch}'):
-                    if extension not in flathub_refs:
-                        run(env, *install, 'flathub', 'runtime/' + extension)
-                        flathub_refs.append(extension)
+        install = ['install', '--user', '--noninteractive', '--arch=x86_64', '--no-related', *cached]
+        fleet, runtimes, graphics = offline_refs(apps)
+        run(env, *install, 'flathub', *runtimes)
+        run(env, *install, 'enzimos', *fleet)
 
-        # The enzimOS transaction needs a single complete mirror. Flathub’s
-        # sibling mirror only needs the graphics refs it can preinstall separately.
-        graphics = ['runtime/' + ref for ref in flathub_refs
-                    if ref.startswith((f'{GL}/', f'{VAAPI_INTEL}/'))]
         for directory, selection in (
-            (enzimos, [*refs, *graphics]),
+            (enzimos, [*fleet, *runtimes]),
             (flathub, graphics),
         ):
             usb = directory / 'usb'
             repo = usb / '.ostree/repo'
             repo.mkdir(parents=True)
-            subprocess.run(['ostree', f'--repo={repo}', 'init', '--mode=archive'], check=True)
+            subprocess.run(['ostree', f'--repo={repo}', 'init', '--mode=archive'], env=env, check=True)
             subprocess.run(['ostree', f'--repo={repo}', 'config', 'set',
-                            'core.min-free-space-size', '2GB'], check=True)
+                            'core.min-free-space-size', '2GB'], env=env, check=True)
             run(env, 'create-usb', '--user', usb, *selection)
             subprocess.run(['ostree', f'--repo={repo}', 'config', 'unset',
-                            'core.min-free-space-size'], check=True)
-            require_runtime_graphics(repo)
+                            'core.min-free-space-size'], env=env, check=True)
+            verify_offline_refs(repo, apps, graphics_only=directory == flathub)
 
         (flathub / 'apps.txt').touch()
         (enzimos / 'apps.txt').write_text(''.join(f'{app}\n' for app in apps))

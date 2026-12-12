@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: MIT
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import build_install_iso
+import prepare_flatpak_media
 from contract import Invalid
 
 
@@ -32,6 +34,35 @@ class FlatpakMediaTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
+    def test_export_uses_private_installation_and_explicit_refs(self):
+        root = self.root
+        descriptor = root / 'descriptor'
+        descriptor.write_bytes(b'example')
+        overrides = {'FLATPAK_USER_DIR': str(root), 'FLATPAK_GL_DRIVERS': 'custom',
+                     'LC_MESSAGES': 'fr_FR', 'LANGUAGE': 'fr', 'OSTREE_REPO': str(root)}
+        with (patch.dict(os.environ, overrides),
+              patch.object(prepare_flatpak_media, 'urlopen') as remote,
+              patch.object(prepare_flatpak_media, 'ENZIMOS_DESCRIPTOR_SHA256',
+                           hashlib.sha256(descriptor.read_bytes()).hexdigest()),
+              patch.object(prepare_flatpak_media, 'run', return_value='a' * 64) as flatpak,
+              patch.object(prepare_flatpak_media.subprocess, 'run'),
+              patch.object(prepare_flatpak_media, 'verify_offline_refs') as verify):
+            remote.return_value.__enter__.return_value.read.return_value = descriptor.read_bytes()
+            prepare_flatpak_media.prepare(root / 'out', descriptor, [])
+        self.assertEqual(verify.call_count, 2)
+        installs = []
+        for call in flatpak.call_args_list:
+            env, command, *args = call.args
+            self.assertNotEqual(env['FLATPAK_USER_DIR'], str(root))
+            self.assertEqual(env['FLATPAK_GL_DRIVERS'], 'default')
+            self.assertEqual(env['LC_ALL'], 'C.UTF-8')
+            self.assertNotIn('OSTREE_REPO', env)
+            if command == 'install':
+                self.assertIn('--no-related', args)
+                installs.extend(args)
+        self.assertIn('runtime/org.freedesktop.Platform.VAAPI.Intel/x86_64/26.08', installs)
+        self.assertIn('runtime/org.gnome.Platform.Locale/x86_64/51', installs)
+        self.assertIn('app/org.enzim.Browser/x86_64/stable', installs)
     def test_each_remote_gets_its_own_directory_and_declaration(self):
         flathub = source(self.root, 'fh', 'flathub.flatpakrepo', [FLATHUB_APP])
         ours = source(self.root, 'ez', 'enzimos.flatpakrepo', [BROWSER],
@@ -107,12 +138,18 @@ class FlatpakMediaTests(unittest.TestCase):
             'apps': apps,
             'commits': dict.fromkeys(apps, commit),
         }))
+        fleet, runtimes, graphics = build_install_iso.offline_refs(apps)
+        self.assertEqual((len(fleet), len(runtimes), len(graphics)), (len(apps) + 1, 14, 6))
         repo = ours/'usb/.ostree/repo/refs/mirrors/org.enzimos.Apps'
-        for name in [*(f'app/{app}/x86_64/stable' for app in apps),
-                     'runtime/dev.enzim.WebKit.Platform/x86_64/26.08-1']:
-            ref = repo/name
-            ref.parent.mkdir(parents=True)
-            ref.write_text(commit + '\n')
+        for directory, collection, refs in (
+            (ours, 'org.enzimos.Apps', fleet),
+            (ours, 'org.flathub.Stable', runtimes),
+            (flathub, 'org.flathub.Stable', graphics),
+        ):
+            for name in ['appstream2/x86_64', *refs]:
+                ref = directory/'usb/.ostree/repo/refs/mirrors'/collection/name
+                ref.parent.mkdir(parents=True, exist_ok=True)
+                ref.write_text(commit + '\n')
         expected = build_install_iso.digest(ours/'enzimos.flatpakrepo')
         with patch.object(build_install_iso, 'ENZIMOS_DESCRIPTOR_SHA256', expected):
             with self.assertRaisesRegex(Invalid, '0.2.0-4'):
@@ -121,6 +158,23 @@ class FlatpakMediaTests(unittest.TestCase):
                 build_install_iso.stage_flatpaks(self.root/'current', flathub, ours, installer_version=(0, 2, 1, 1)),
                 ([], {'enzimos_flatpaks': apps}),
             )
+            for directory in (ours, flathub):
+                refs = directory/'usb/.ostree/repo/refs'
+                for name in ('mirrors/org.flathub.Stable/runtime/org.example.Driver/x86_64/1',
+                             'heads/undeclared'):
+                    extra = refs/name
+                    extra.parent.mkdir(parents=True, exist_ok=True)
+                    extra.write_text(commit)
+                    with self.assertRaisesRegex(Invalid, 'unexpected .*' + extra.name):
+                        build_install_iso.stage_flatpaks(self.root/'extra', flathub, ours,
+                                                        installer_version=(0, 2, 0, 4))
+                    extra.unlink()
+                index = refs/'mirrors/org.flathub.Stable/appstream2/x86_64'
+                index.unlink()
+                with self.assertRaisesRegex(Invalid, 'missing .*appstream2'):
+                    build_install_iso.stage_flatpaks(self.root/'missing', flathub, ours,
+                                                    installer_version=(0, 2, 0, 4))
+                index.write_text(commit)
             (repo/f'app/{BROWSER}/x86_64/stable').write_text('b' * 64)
             with self.assertRaisesRegex(Invalid, f'stable deployment for {BROWSER}'):
                 build_install_iso.stage_flatpaks(self.root/'changed', flathub, ours, installer_version=(0, 2, 0, 4))

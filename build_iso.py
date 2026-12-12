@@ -269,7 +269,7 @@ def host(args):
         try:
             enter_root(root, work, HERE, signing_inputs)
             os.execve('/usr/bin/bash', ['bash', '-c', BOOTSTRAP_SCRIPT, 'bootstrap', options],
-                      {'PATH': '/usr/bin', 'LANG': 'C.UTF-8', 'HOME': '/root'})
+                      {'PATH': '/usr/bin', 'LANG': 'C.UTF-8', 'TZ': 'UTC', 'HOME': '/root'})
         except BaseException as error:
             print(f'[build_iso] cannot enter the build root: {error}', file=sys.stderr)
         os._exit(1)
@@ -607,7 +607,7 @@ def inside(options):
     run('chown', f'{BUILDER}:{BUILDER}', work / 'build')
     result = run('runuser', '-u', BUILDER, '--', '/usr/bin/python3', '-I', HERE / 'build_iso.py',
                  '--assemble', json.dumps(options), check=False,
-                 env={'PATH': '/usr/bin', 'LANG': 'C.UTF-8', 'HOME': f'/var/lib/{BUILDER}', 'TMPDIR': '/tmp',
+                 env={'PATH': '/usr/bin', 'LANG': 'C.UTF-8', 'TZ': 'UTC', 'HOME': f'/var/lib/{BUILDER}', 'TMPDIR': '/tmp',
                       **({'ENZIMOS_DEV_FAST': '1'} if options['fast'] else {})})
     if result.returncode:
         raise SystemExit(result.returncode)
@@ -675,6 +675,8 @@ def assemble(options):
 
 
 def main():
+    os.umask(0o022)
+    os.environ.update(LC_ALL='C.UTF-8', TZ='UTC')
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--output', type=Path, help='directory that receives the ISO')
     parser.add_argument('--work', type=Path, help='build directory, kept for later runs (default: OUTPUT/work)')

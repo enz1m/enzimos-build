@@ -320,7 +320,7 @@ def xorriso(stage, out, *, expose_efi_tree=False):
             '--proc', '/proc', '--dev', '/dev', '--dir', '/etc', '--tmpfs', '/tmp',
             '--ro-bind', str(stage), '/source', '--bind', str(out), '/output', '--setenv', 'PATH', '/usr/bin', '--',
             '/usr/bin/prlimit', '--cpu=600:600', f'--fsize={MAX_ISO}:{MAX_ISO}', '--',
-            '/usr/bin/xorriso', '-as', 'mkisofs', '-quiet', '-R', '-J', '-joliet-long', '-V', VOLUME,
+            '/usr/bin/xorriso', '-as', 'mkisofs', '-quiet', '-R', '-uid', '0', '-gid', '0', '-J', '-joliet-long', '-V', VOLUME,
             '-b', 'boot/limine/limine-bios-cd.bin', '-no-emul-boot', '-boot-load-size', '4', '-boot-info-table',
             '--efi-boot', 'boot/limine/limine-uefi-cd.bin', '-efi-boot-part', '--efi-boot-image', '--protective-msdos-label',
             *hidden, '-o', '/output/enzimos.iso', '/source']
@@ -431,6 +431,37 @@ GL = 'org.freedesktop.Platform.GL.default'
 VAAPI_INTEL = 'org.freedesktop.Platform.VAAPI.Intel'
 
 
+def offline_refs(apps):
+    """Declare the complete mirror and its graphics-only companion."""
+    graphics = []
+    runtimes = ['runtime/org.gnome.Platform/x86_64/51',
+                'runtime/org.gnome.Platform.Locale/x86_64/51']
+    for branch in ('25.08', '26.08'):
+        graphics.extend([f'runtime/{GL}/x86_64/{branch}', f'runtime/{GL}/x86_64/{branch}-extra',
+                         f'runtime/{VAAPI_INTEL}/x86_64/{branch}'])
+        runtimes.extend([f'runtime/org.freedesktop.Platform/x86_64/{branch}',
+                         f'runtime/org.freedesktop.Platform.Locale/x86_64/{branch}',
+                         f'runtime/org.freedesktop.Platform.codecs-extra/x86_64/{branch}-extra'])
+    fleet = [f'app/{app}/x86_64/stable' for app in apps]
+    fleet.append('runtime/dev.enzim.WebKit.Platform/x86_64/26.08-1')
+    return fleet, runtimes + graphics, graphics
+
+
+def verify_offline_refs(repo, apps, *, graphics_only):
+    fleet, runtimes, graphics = offline_refs(apps)
+    index = 'appstream2/x86_64'
+    expected = {f'mirrors/org.flathub.Stable/{ref}'
+                for ref in [index, *(graphics if graphics_only else runtimes)]}
+    if not graphics_only:
+        expected.update(f'mirrors/org.enzimos.Apps/{ref}' for ref in [index, *fleet])
+    root = repo / 'refs'
+    actual = {str(path.relative_to(root)) for path in root.rglob('*')
+              if path.is_symlink() or not path.is_dir()}
+    if expected != actual:
+        raise Invalid(f'offline Flatpak refs differ: missing {sorted(expected - actual)}, '
+                      f'unexpected {sorted(actual - expected)}')
+
+
 def require_runtime_graphics(repo):
     """Require both Mesa GL.default refs and the Intel VA-API drivers alongside
     each Flathub Platform runtime."""
@@ -462,8 +493,7 @@ def verify_official_flatpak_media(source, receipt, selected, flathub_apps, insta
         commit = commits.get(app, '')
         if not re.fullmatch(r'[0-9a-f]{64}', commit) or not ref.is_file() or ref.read_text().strip() != commit:
             raise Invalid(f'official Flatpak media lacks the pinned stable deployment for {app}')
-    if not (repo/'runtime/dev.enzim.WebKit.Platform/x86_64/26.08-1').is_file():
-        raise Invalid('official Flatpak media lacks the Browser WebKit Platform')
+    verify_offline_refs(source/'usb/.ostree/repo', expected, graphics_only=False)
 
 
 def stage_flatpaks(media, flatpak=None, enzimos_flatpak=None, *, installer_version=(0, 2, 0, 3)):
@@ -492,6 +522,7 @@ def stage_flatpaks(media, flatpak=None, enzimos_flatpak=None, *, installer_versi
         if receipt.get('provenance') == OFFICIAL_FLATPAK_MEDIA:
             verify_official_flatpak_media(enzimos_flatpak, receipt, extra['enzimos_flatpaks'],
                                          flatpaks, installer_version)
+            verify_offline_refs(flatpak/'usb/.ostree/repo', extra['enzimos_flatpaks'], graphics_only=True)
     if not flatpaks and not enzimos_flatpak:
         flatpak = None
     if enzimos_flatpak and not flatpaks and installer_version < (0, 2, 0, 3):

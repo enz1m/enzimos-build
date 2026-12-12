@@ -252,6 +252,20 @@ python3 -B prepare_flatpak_media.py --output /path/to/new-flatpak-media \
   --flathub-descriptor /path/to/flathub.flatpakrepo
 ```
 
+The export uses a private Flatpak installation and disables automatic related
+downloads. Update `default-flatpaks.txt` for fleet changes and `offline_refs()`
+in `build_install_iso.py` for runtime branch or extension changes. The complete
+mirror includes the WebKit, GNOME and Freedesktop platforms, locale and codec
+extensions, both Mesa variants and Intel VA-API. The Flathub companion carries
+just the graphics extensions. Each mirror also carries its collection indexes.
+Export and official media assembly both reject missing or extra refs.
+
+Compare builds using the ref names and commits under both repositories’
+`refs/` directories and the two inventories `enzimos/system-packages.txt` and
+`enzimos/packages.txt`. Use matching repository snapshots for comparisons.
+The public repositories move, and the trust review dates, package installation
+times and filesystem creation times can change the image digest.
+
 Pass its `flathub/` and `enzimos/` directories as `--flatpak` and
 `--enzimos-flatpak`. The installer keeps the online remotes as the apps’
 origins and installs the selected refs and runtimes from the media. Use
