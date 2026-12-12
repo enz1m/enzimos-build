@@ -463,6 +463,24 @@ def requested_packages(components):
     return sorted(names - OMIT)
 
 
+def stage_arch_pair(record, cache, packages):
+    """Refresh both links when a cached archive is replaced under the same name."""
+    url = record['url']
+    path = cache / url.rsplit('/', 1)[-1]
+    signature = path.with_name(path.name + '.sig')
+    if not path.is_file() or sha256(path) != record['sha256_from_metadata']:
+        signature.unlink(missing_ok=True)
+        fetch(url, path)
+        if sha256(path) != record['sha256_from_metadata']:
+            raise RuntimeError(f'{path.name} differs from the Arch package database')
+    if not signature.is_file():
+        fetch(url + '.sig', signature)
+    for source in (path, signature):
+        destination = packages / source.name
+        destination.unlink(missing_ok=True)
+        os.link(source, destination)
+
+
 def resolve_arch(work, mirror, requested):
     """Resolve and download the newest Arch packages; write the cohort the assembler reads."""
     plan = work / 'plan'
@@ -506,19 +524,7 @@ def resolve_arch(work, mirror, requested):
             stale.unlink()
     from concurrent.futures import ThreadPoolExecutor
     def download(record):
-        filename = record['url'].rsplit('/', 1)[-1]
-        path = cache / filename
-        if not (path.is_file() and sha256(path) == record['sha256_from_metadata']):
-            fetch(record['url'], path)
-            if sha256(path) != record['sha256_from_metadata']:
-                raise RuntimeError(f'{filename} differs from the Arch package database')
-        signature = cache / (filename + '.sig')
-        if not signature.is_file():
-            fetch(record['url'] + '.sig', signature)
-        for source in (path, signature):
-            destination = packages / source.name
-            if not destination.exists():
-                os.link(source, destination)
+        stage_arch_pair(record, cache, packages)
     log('downloading Arch packages')
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(download, records))
