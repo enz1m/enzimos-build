@@ -87,8 +87,8 @@ MINIMUM_COMPONENTS = {
     'enzimos-recovery-env': '0.1.0-19',
     'enzimos-rust-packages': '0.2.1-49',
 }
-MINIMUM_INSTALLER = '0.2.3-26'
-MINIMUM_LAYOUT = '0.1.0-37'
+MINIMUM_INSTALLER = '0.2.3-27'
+MINIMUM_LAYOUT = '0.1.0-38'
 INSTALLER_RECEIPT = 'usr/share/enzimos/rust-candidates/installer/build.json'
 LAYOUT_REVISIONS = 'usr/share/enzimos-iso/runtime-layout/source-revisions.json'
 PACKAGES_RECEIPT = 'usr/share/enzimos/rust-candidates/packages/build.json'
