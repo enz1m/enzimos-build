@@ -59,7 +59,7 @@ def fixture_packages():
 def foundation():
     run(['pacman', '-Q', 'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'nss-mdns',
          'sane', 'sane-airscan',
-         'openssh', 'networkmanager-openvpn', 'networkmanager-openconnect'])
+         'openssh', 'networkmanager-vpn-plugin-openvpn', 'networkmanager-openconnect'])
     hosts = next(line.split() for line in Path('/etc/nsswitch.conf').read_text().splitlines()
                  if line.startswith('hosts:'))
     mdns = hosts.index('mdns_minimal')

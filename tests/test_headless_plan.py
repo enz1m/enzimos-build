@@ -119,13 +119,14 @@ class HeadlessPlanTests(unittest.TestCase):
         original = self.read_desktop_fixture()
         self.assertIn('wf-recorder', original['requested_packages'])
         self.assertIn('wayvnc', original['requested_packages'])
+        self.assertNotIn('networkmanager-openvpn', original['requested_packages'])
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / 'seed.json'
             for packages in [set(original['requested_packages']) - {provider}
                              for provider in ('wf-recorder', 'wayvnc', 'orca', 'speech-dispatcher',
                                               'espeak-ng', 'at-spi2-core', 'unicode-emoji', 'grim', 'slurp', 'libpulse',
                                               'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'avahi', 'nss-mdns',
-                                              'sshfs', 'smbclient', 'libmtp', 'ifuse', 'openssh', 'networkmanager-openvpn',
+                                              'sshfs', 'smbclient', 'libmtp', 'ifuse', 'openssh', 'networkmanager-vpn-plugin-openvpn',
                                               'networkmanager-openconnect', 'accountsservice', 'python-pillow')]+[
                              set(original['requested_packages']) | {'unreviewed-recorder'}]:
                 seed = copy.deepcopy(original)

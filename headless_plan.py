@@ -54,7 +54,7 @@ DESKTOP_PREVIEW = {'abseil-cpp', 'adwaita-cursors', 'aom', 'audit', 'brotli', 'b
 EVERYDAY_DEVICES = {'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'avahi', 'nss-mdns',
                     'openssh', 'fuse3', 'sshfs', 'smbclient', 'nfs-utils', 'rclone', 'libmtp',
                     'ifuse', 'libimobiledevice', 'usbmuxd',
-                    'networkmanager-openvpn', 'networkmanager-openconnect',
+                    'networkmanager-vpn-plugin-openvpn', 'networkmanager-openconnect',
                     # More VPN types, plugin parts only (Settings provides the forms):
                     # Cisco IPsec, L2TP/IPsec, IKEv2 and legacy PPTP.
                     'networkmanager-vpn-plugin-vpnc', 'networkmanager-vpn-plugin-l2tp',
