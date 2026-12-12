@@ -63,8 +63,8 @@ EVERYDAY_DEVICES = {'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ip
                     # older Epson, Canon, HP, Brother and Lexmark models.
                     'gutenprint',
                     # Driverless scanning (eSCL/WSD over the network, IPP-over-USB through
-                    # ipp-usb) and its one foreign GUI application, Document Scanner.
-                    'sane', 'sane-airscan', 'simple-scan'}
+                    # ipp-usb). The desktop portal provides the scan dialog.
+                    'sane', 'sane-airscan'}
 
 # Reviewed desktop integration providers; no additional foreign GUI application.
 DESKTOP_INTEGRATION = { 'libsecret', 'libmalcontent', 'fcitx5', 'fcitx5-gtk',
