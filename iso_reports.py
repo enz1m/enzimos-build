@@ -9,6 +9,7 @@ original build receipts.
 import hashlib
 import json
 from pathlib import Path
+import sys
 import tarfile
 
 from contract import Invalid
@@ -52,7 +53,9 @@ def sha256(path):
 def read_archive(path):
     """Return (.PKGINFO fields, file inventory, member bytes for small metadata files)."""
     files, info, wanted = {}, None, {}
-    with tarfile.open(path, 'r|*') as archive:
+    # Only the current header is needed. Older Python versions lack the stream option.
+    options = {'stream': True} if sys.version_info >= (3, 13) else {}
+    with tarfile.open(path, 'r|*', **options) as archive:
         for member in archive:
             name = member.name.removeprefix('./')
             if member.isdir():
