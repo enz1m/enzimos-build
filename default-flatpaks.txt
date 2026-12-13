@@ -3,6 +3,7 @@ org.enzimos.Calculator
 io.github.enzui.Calendar
 io.enz.Messages
 io.github.enzui.Music
+org.enzimos.Passwords
 org.enzimos.Photos
 io.github.enzui.Reader
 io.github.enzui.Remote
