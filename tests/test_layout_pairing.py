@@ -93,6 +93,32 @@ class LayoutPairingTest(unittest.TestCase):
         self.assertEqual((packages / 'live/known.sh').read_text(), 'current')
         self.assertFalse((packages / 'live/added.sh').exists())
 
+    def test_staged_layout_follows_renamed_runtime_files(self):
+        layout = self.directory / 'stage' / Path(LAYOUT_REVISIONS).parent
+        layout.mkdir(parents=True)
+        (layout / 'source-revisions.json').write_text(json.dumps({}))
+        sources = {}
+        for name in ('enzimos-installer', 'enzimos-packages'):
+            source = self.directory / name
+            (source / 'live').mkdir(parents=True)
+            git(source, 'init', '-q')
+            (source / 'live/known.sh').write_text('current')
+            if name == 'enzimos-packages':
+                (source / 'packaging/rust/root').mkdir(parents=True)
+                (source / 'packaging/rust/root/renamed.conf').write_text('current')
+            git(source, 'add', '.')
+            git(source, '-c', 'user.name=Layout Test', '-c', 'user.email=test@example.invalid',
+                '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture payload')
+            (layout / name / 'live').mkdir(parents=True)
+            (layout / name / 'live/known.sh').write_text('previous')
+            sources[name] = source
+        previous = layout / 'enzimos-packages/packaging/rust/root'
+        previous.mkdir(parents=True)
+        (previous / 'earlier.conf').write_text('previous')
+        stage(layout, sources['enzimos-installer'], sources['enzimos-packages'])
+        self.assertEqual(sorted(p.name for p in previous.iterdir()), ['renamed.conf'])
+        self.assertEqual((previous / 'renamed.conf').read_text(), 'current')
+
     def test_refuses_layout_left_on_an_earlier_installer_revision(self):
         layout = package(self.directory, 'layout', LAYOUT_REVISIONS,
                          {'enzimos-installer': 'a' * 40, 'enzimos-packages': 'c' * 40})

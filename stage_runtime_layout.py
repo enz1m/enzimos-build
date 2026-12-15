@@ -14,8 +14,9 @@ def git(source, *arguments):
 
 
 # Directories whose every tracked file belongs in the layout: the ISO assembler installs the live
-# installer files from here, so a file added to the installer must be added, not only refreshed.
-COMPLETE_DIRECTORIES = {'enzimos-installer': ('live',)}
+# installer files from here and checks the runtime resources against them, so a file added to or renamed
+# in the source must be added there, and a file the source no longer tracks is dropped.
+COMPLETE_DIRECTORIES = {'enzimos-installer': ('live',), 'enzimos-packages': ('packaging/rust/root',)}
 
 
 def stage(layout, installer, packages):
@@ -30,11 +31,11 @@ def stage(layout, installer, packages):
         if not members:
             raise ValueError(f'{name} layout payload is missing')
         revision = git(source, 'rev-parse', 'HEAD')
+        stale = []
         for directory in COMPLETE_DIRECTORIES.get(name, ()):
-            for relative in git(source, 'ls-files', '-z', '--', directory).split('\0'):
-                destination = tree / relative
-                if relative and destination not in members:
-                    members.append(destination)
+            tracked = {tree / relative for relative in git(source, 'ls-files', '-z', '--', directory).split('\0') if relative}
+            stale += [member for member in members if member.is_relative_to(tree / directory) and member not in tracked]
+            members = [member for member in members if member not in stale] + sorted(tracked - set(members))
         for destination in members:
             relative = destination.relative_to(tree)
             git(source, 'ls-files', '--error-unmatch', '--', relative)
@@ -43,7 +44,11 @@ def stage(layout, installer, packages):
                 raise ValueError(f'{name} layout member is not a regular file: {relative}')
             overlays.append((member, destination))
         revisions[name] = revision
+        overlays += [(None, destination) for destination in stale]
     for member, destination in overlays:
+        if member is None:
+            destination.unlink()
+            continue
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(member, destination)
         # The checkout's umask must not reach the package: keep only the executable bit.
