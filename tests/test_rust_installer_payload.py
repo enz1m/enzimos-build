@@ -26,13 +26,13 @@ class InstallerPayloadTests(unittest.TestCase):
         if change:change(payload)
         package=root/'installer.pkg.tar.zst'
         with tarfile.open(package,'w:zst') as archive:
-            info = f'pkgname = enzimos-rust-installer\npkgver = {version}\narch = x86_64\n'.encode()
+            info = f'pkgname = enzimos-installer\npkgver = {version}\narch = x86_64\n'.encode()
             members={'.PKGINFO':info,**payload}
             for path,data in members.items():
                 info=tarfile.TarInfo(path);info.size=len(data)
                 info.mode=0o755 if path in resources or path in BINARIES.values() else 0o644
                 archive.addfile(info,io.BytesIO(data))
-        record={'package_name':'enzimos-rust-installer','package':str(package),'sha256':hashlib.sha256(package.read_bytes()).hexdigest(),'version':version,'automatic_activation':False,'elf_count':2,'resource_count':len(resources)}
+        record={'package_name':'enzimos-installer','package':str(package),'sha256':hashlib.sha256(package.read_bytes()).hexdigest(),'version':version,'automatic_activation':False,'elf_count':2,'resource_count':len(resources)}
         summary=root/'summary.json';summary.write_text(json.dumps({'result':'PASS','packages':{'installer':record}}))
         out=root/'admitted';out.mkdir()
         return summary,out,installer

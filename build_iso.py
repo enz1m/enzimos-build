@@ -59,10 +59,10 @@ EXTRA_ARCH = ('squashfs-tools', 'linux-firmware-marvell', 'gst-plugin-va', 'gst-
 # enzimOS packages the media carry, by name. The newest version across the
 # enzimos-os and enzimos repositories is used.
 COMPONENTS = (
-    'enzimos-native-policy', 'enzimos-system-backend', 'enzimos-update-client',
+    'enzimos-native-policy', 'enzimos-system-backend', 'enzimos-updates',
     'enzimos-archive-keyring',
-    'enzimos-rust-packages', 'enzimos-rust-installer', 'enzimos-rust-remote-access',
-    'enzimos-rust-updates', 'enzimos-rust-recovery-ui',
+    'enzimos-native-runtime', 'enzimos-installer', 'enzimos-remote-access-runtime',
+    'enzimos-updates-runtime', 'enzimos-recovery-tools',
     'enzimos-keyring', 'enzimos-greetd', 'enzimos-agent-harness', 'enzimos-developer-tools',
     'enzimos-remote-access', 'enzimos-mount', 'enzimos-aft-mtp', 'enzimos-icon-theme',
     'enzimos-dev-monitor', 'enzimos-activity-service', 'enzimos-recovery-env',
@@ -85,7 +85,7 @@ MINIMUM_COMPONENTS = {
     'enzimos-desktop-runtime': '0.1.0-82',
     'enzimos-native-policy': '0.1.0-242',
     'enzimos-recovery-env': '0.1.0-19',
-    'enzimos-rust-packages': '0.2.1-73',
+    'enzimos-native-runtime': '0.2.1-73',
 }
 MINIMUM_INSTALLER = '0.2.3-30'
 MINIMUM_LAYOUT = '0.1.0-41'
@@ -373,25 +373,21 @@ def enzimos_packages(work, base_url):
         verify_detached(key, ENZIMOS_KEY, sig, db)
         databases[repository] = (url, parse_db(db))
     sys.path.insert(0, str(HERE))
-    from package_identities import package_names
     chosen = {}
     for role in COMPONENTS + OPTIONAL_COMPONENTS:
-        for name in package_names(role):
-            best = None
-            for url, packages in databases.values():
-                if name in packages and (best is None or vercmp(packages[name]['version'], best[1]['version']) > 0):
-                    best = (url, {'name': name, **packages[name]})
-            if best is not None:
-                chosen[role] = best
-                break
-        if role not in chosen and role not in OPTIONAL_COMPONENTS:
+        best = None
+        for url, packages in databases.values():
+            if role in packages and (best is None or vercmp(packages[role]['version'], best[1]['version']) > 0):
+                best = (url, {'name': role, **packages[role]})
+        if best is not None:
+            chosen[role] = best
+        elif role not in OPTIONAL_COMPONENTS:
             raise SystemExit(f'{role} is not published in {", ".join(ENZIMOS_REPOSITORIES)}')
     for role, minimum in MINIMUM_COMPONENTS.items():
-        name, version = (chosen[role][1][field] for field in ('name', 'version'))
-        if name != package_names(role)[0] or vercmp(version, minimum) < 0:
-            raise SystemExit(f'the next ISO requires {package_names(role)[0]} {minimum} or newer')
-    if vercmp(chosen['enzimos-rust-installer'][1]['version'], MINIMUM_INSTALLER) < 0:
-        raise SystemExit(f'the next ISO requires enzimos-rust-installer {MINIMUM_INSTALLER} or newer')
+        if vercmp(chosen[role][1]['version'], minimum) < 0:
+            raise SystemExit(f'the next ISO requires {role} {minimum} or newer')
+    if vercmp(chosen['enzimos-installer'][1]['version'], MINIMUM_INSTALLER) < 0:
+        raise SystemExit(f'the next ISO requires enzimos-installer {MINIMUM_INSTALLER} or newer')
     if vercmp(chosen['enzimos-iso-runtime-layout'][1]['version'], MINIMUM_LAYOUT) < 0:
         raise SystemExit(f'the next ISO requires enzimos-iso-runtime-layout {MINIMUM_LAYOUT} or newer')
     files = target / 'packages'
@@ -407,9 +403,9 @@ def enzimos_packages(work, base_url):
             raise SystemExit(f'{path.name} differs from the signed repository database')
         verify_detached(key, ENZIMOS_KEY, path.with_name(path.name + '.sig'), path)
         result[name] = {'path': str(path), **record}
-    require_paired_layout(Path(result['enzimos-rust-installer']['path']),
+    require_paired_layout(Path(result['enzimos-installer']['path']),
                           Path(result['enzimos-iso-runtime-layout']['path']),
-                          Path(result['enzimos-rust-packages']['path']))
+                          Path(result['enzimos-native-runtime']['path']))
     (work / 'enzimos-packages.json').write_text(json.dumps(result, indent=2) + '\n')
     return result
 
@@ -647,7 +643,7 @@ def assemble(options):
     layout = extract_data(packages.pop('enzimos-iso-runtime-layout'), build / 'runtime-layout', 'runtime-layout')
     packages.pop('enzimos-recovery-env')
     log('writing component reports from the published packages')
-    iso_reports.require_rolling_update_client(packages['enzimos-update-client'])
+    iso_reports.require_rolling_update_client(packages['enzimos-updates'])
     reports = iso_reports.write(build / 'reports', packages)
     flatpak = {}
     if not options['no_flatpak']:

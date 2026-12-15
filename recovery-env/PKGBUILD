@@ -1,15 +1,14 @@
 # SPDX-License-Identifier: MIT
-pkgname=enzimos-recovery-env-v2
+pkgname=enzimos-recovery-env
 pkgver=0.1.0
 pkgrel=26
 pkgdesc='Build and publish the independent enzimOS recovery system'
 arch=('x86_64')
 license=('MIT')
-provides=("enzimos-recovery-env=$pkgver-$pkgrel")
-replaces=('enzimos-recovery-env' 'enzimos-recovery-env-update-bridge')
-conflicts=('enzimos-recovery-env')
-depends=('enzimos-rust-packages>=0.2.1-45' 'enzimos-rust-recovery-ui>=0.2.0-13'
-         'enzimos-desktop-runtime' 'enzimos-native-policy' 'enzimos-rust-updates' 'enzimos-greetd'
+replaces=('enzimos-recovery-env-v2')
+conflicts=('enzimos-recovery-env-v2')
+depends=('enzimos-native-runtime>=0.2.1-45' 'enzimos-recovery-tools>=0.2.0-13'
+         'enzimos-desktop-runtime' 'enzimos-native-policy' 'enzimos-updates-runtime' 'enzimos-greetd'
          'squashfs-tools' 'python' 'linux' 'mkinitcpio' 'plymouth' 'cifs-utils')
 source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
         'recovery-env-prepare' 'enzimos-recovery-env-root.service'
@@ -17,14 +16,14 @@ source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
         '90-enzimos-recovery-env.hook' 'enzimos-recovery-env.conf'
         'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc' 'recovery-initrd-compress')
 sha256sums=(
-  'c9303737815c93827730b5c8f6df8ef62d2c040880db0170ad52335fee595e9a'
+  '1875d90bc9f9c187fc5814dd52b4171c0d5f3dbc1ba65c825124578f1ead118d'
   '931226490185a5200b1115a29f2e4fe15f4b7b01ffce5ddf15724ec7aba3912d'
   '646e34e30cd0947ab8aa231d45e743fd3895e75d4d6434b9af932721eee72d57'
   '2ef1ffb215b25d4d54c79813b9286b4e157e744c7cb0dce463a8194b4a8e4ff4'
   '16665bb087d1c6089d855700f097dbe97bba0c4e41f8125ef058708cf6a7fba9'
   '4933e69a66cc11e7c1f1cd12bcd0234b127dd17e39726452d0020ec0d8f1306d'
   'b02ba01849c1e317271bf0548d2f508ede11b5dc5c1d4846aa501f2372754edd'
-  '80100f64ec352797817a07ce5502a8fcc44f717c3299546568b502a7c6477cf4'
+  '7c5583ba8f28c359d0ae818f1990785858d16e4fb928e6a9ae96aaacef3187a6'
   '6e1abefe94641c87367ce695328bcb0c9256469af4d775496e52f8bf84e56ba3'
   '72137bcd3f101361e64864b0617e62bd72bbd97f37f6fd4a90b2a903bd923e78'
   '993a3096c2b113e6800f2abbd5d4233ebf1a97eef423990d3187d665d3490b92'

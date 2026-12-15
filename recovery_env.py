@@ -28,14 +28,14 @@ ROOTS = [
     'linux-firmware-intel', 'linux-firmware-amdgpu', 'linux-firmware-radeon',
     'linux-firmware-realtek', 'linux-firmware-atheros', 'linux-firmware-mediatek',
     'linux-firmware-broadcom', 'linux-firmware-other', 'intel-ucode', 'amd-ucode',
-    'enzimos-native-policy', 'enzimos-rust-packages', 'enzimos-rust-recovery-ui',
+    'enzimos-native-policy', 'enzimos-native-runtime', 'enzimos-recovery-tools',
 ]
 # The private recovery compositor's runtime (enzimos-recovery-ui
 # package/compositor/PKGBUILD.in), plus libraries it links without declaring.
 COMPOSITOR = re.compile(r"^depends=\((.*)\)$", re.M)
 EXTRA_COMPOSITOR = ['tomlplusplus', 'libheif', 'libjxl', 'gdk-pixbuf2', 'libei', 'xcb-util-errors', 'xcb-util-wm']
 # Never in the environment: it has no desktop, apps, Flatpak or AI.
-EXCLUDE = re.compile(r'^(nvidia.*|linux-lts.*|linux-firmware-nvidia|flatpak.*|lib32-.*|enzimos-desktop-runtime(-v2)?)$')
+EXCLUDE = re.compile(r'^(nvidia.*|linux-lts.*|linux-firmware-nvidia|flatpak.*|lib32-.*|enzimos-desktop-runtime)$')
 # Recovery screen files the desktop stage carries (tools/stage_boot_recovery.py).
 STAGED = ['usr/bin/enzimos-recovery', 'usr/bin/enzimos-recovery-session',
           'usr/lib/enzimos-recovery-compositor', 'usr/share/enzimos-recovery',
@@ -90,12 +90,10 @@ def index(folders):
 
 
 def closure(packages, provided, roots):
-    from package_identities import package_names
     chosen, queue = set(), list(roots)
     while queue:
         wanted = queue.pop()
-        name = next((name for name in package_names(wanted) if name in packages),
-                    provided.get(wanted))
+        name = wanted if wanted in packages else provided.get(wanted)
         if name is None:
             raise Invalid(f'nothing provides {wanted}')
         if name in chosen or EXCLUDE.match(name):
@@ -132,7 +130,6 @@ Type = Package
 Operation = Install
 Operation = Upgrade
 Target = enzimos-recovery-env
-Target = enzimos-recovery-env-v2
 [Action]
 Description = Putting the recovery environment on the ESP...
 When = PostTransaction
@@ -156,18 +153,17 @@ def package(output, artifacts, release=1):
     shutil.copyfile(env_source('recovery-env-publish-archive'), work/'recovery-env-publish')
     lib = '"$pkgdir/usr/lib/enzimos/recovery-env'
     installs = ''.join(f'  install -Dm644 "$startdir/{n}" {lib}/{n}"\n' for n in ('vmlinuz', 'initrd.img', 'base.sfs', 'usr.sfs', 'enzimos-recovery-env.conf'))
-    (work/'PKGBUILD').write_text(f"""pkgname=enzimos-recovery-env-v2
+    (work/'PKGBUILD').write_text(f"""pkgname=enzimos-recovery-env
 pkgver=0.1.0
 pkgrel={release}
-provides=("enzimos-recovery-env=$pkgver-$pkgrel")
-replaces=('enzimos-recovery-env')
-conflicts=('enzimos-recovery-env')
+replaces=('enzimos-recovery-env-v2')
+conflicts=('enzimos-recovery-env-v2')
 pkgdesc='enzimOS on-disk recovery environment (RAM root from the ESP)'
 arch=('x86_64')
 license=('custom')
 options=('!strip' '!debug' '!lto')
 # The publisher asks this policy for owner-signed entries on Secure Boot installs.
-depends=('enzimos-rust-packages>=0.2.1-19')
+depends=('enzimos-native-runtime>=0.2.1-19')
 package() {{
 {installs}  install -Dm755 "$startdir/recovery-env-publish" "$pkgdir/usr/lib/enzimos/recovery-env-publish"
   install -Dm644 "$startdir/enzimos-recovery-env-publish.service" "$pkgdir/usr/lib/systemd/system/enzimos-recovery-env-publish.service"
@@ -186,7 +182,7 @@ package() {{
     (output/'package.log').write_text(run.stdout + run.stderr)
     if run.returncode:
         raise Invalid('recovery environment package failed; see package.log')
-    built, = work.glob('enzimos-recovery-env-v2-*.pkg.tar.zst')
+    built, = work.glob('enzimos-recovery-env-*.pkg.tar.zst')
     return built
 
 

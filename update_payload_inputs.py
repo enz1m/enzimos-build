@@ -19,7 +19,7 @@ from prepare_target_lab import iso_command
 from build_initrd_lab import run_command
 from signed_bootstrap import FREE_FLOOR, new_output
 
-NAMES = {'enzimos-native-policy': 'native-policy', 'enzimos-native-policy-v2': 'native-policy', 'enzimos-system-backend': 'system-backend'}
+NAMES = {'enzimos-native-policy': 'native-policy', 'enzimos-system-backend': 'system-backend'}
 
 
 def prepare(base_path, builds, output, script=None):

@@ -14,13 +14,13 @@ BINARIES = {'enzimos-installer': PREFIX + 'enzimos-installer-native',
 WRAPPERS = {PREFIX + 'ui-' + name + '.sh' for name in ('install', 'network', 'partition')}
 REMOTE_HELP = PREFIX + 'ui-remote.sh'
 MANIFEST = 'usr/share/enzimos/rust-candidates/installer/build.json'
-LICENSE = 'usr/share/licenses/enzimos-rust-installer/LICENSE'
+LICENSE = 'usr/share/licenses/enzimos-installer/LICENSE'
 
 
 def stage(summary_path, output, installer):
     summary = json.loads(Path(summary_path).read_text())
     record = summary.get('packages', {}).get('installer', {})
-    if (summary.get('result') != 'PASS' or record.get('package_name') != 'enzimos-rust-installer'
+    if (summary.get('result') != 'PASS' or record.get('package_name') != 'enzimos-installer'
             or record.get('automatic_activation') is not False or record.get('elf_count') != 2
             or record.get('resource_count') not in (len(WRAPPERS), len(WRAPPERS) + 1)):
         raise Invalid('reviewed paired native installer package required')
@@ -54,7 +54,7 @@ def stage(summary_path, output, installer):
             else: files[member.name] = (data, member.mode)
     if set(files) != expected or info is None:
         raise Invalid('incomplete native installer payload')
-    for line in ('pkgname = enzimos-rust-installer', 'pkgver = ' + record['version'], 'arch = x86_64'):
+    for line in ('pkgname = enzimos-installer', 'pkgver = ' + record['version'], 'arch = x86_64'):
         if info.splitlines().count(line) != 1:
             raise Invalid('native installer package identity mismatch')
     binding = json.loads(files[MANIFEST][0])

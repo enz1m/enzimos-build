@@ -53,14 +53,14 @@ The first build fills the package cache in the work directory
 the offline apps. Supply `--secure-key` and `--secure-certificate` to sign the
 boot files for firmware that trusts your own Secure Boot key.
 
-The signed `enzimos-desktop-runtime-v2` package supplies the live and installed desktops. It includes the private compositor,
+The signed `enzimos-desktop-runtime` package supplies the live and installed desktops. It includes the private compositor,
 aquamarine, the matching scene plugin, the Shell, portal backends and the
 private Xwayland companion. The assembler checks the companion executable,
 license and runtime packages against the desktop build receipt and the Arch
-cohort. New production media requires `enzimos-desktop-runtime-v2` 0.1.0-52,
-`enzimos-native-policy-v2` 0.1.0-216, `enzimos-recovery-env-v2` 0.1.0-19,
-and `enzimos-rust-packages-v2` 0.2.1-49 or later. It also requires
-`enzimos-rust-installer` 0.2.3-25 and `enzimos-iso-runtime-layout` 0.1.0-31
+cohort. New production media requires `enzimos-desktop-runtime` 0.1.0-52,
+`enzimos-native-policy` 0.1.0-216, `enzimos-recovery-env` 0.1.0-19,
+and `enzimos-native-runtime` 0.2.1-49 or later. It also requires
+`enzimos-installer` 0.2.3-25 and `enzimos-iso-runtime-layout` 0.1.0-31
 or later. The installer continues to validate older media and package identities.
 
 The runtime layout must record the same source revisions as the installer and

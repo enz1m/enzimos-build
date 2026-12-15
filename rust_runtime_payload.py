@@ -7,11 +7,10 @@ import re
 import shutil
 import tarfile
 from contract import Invalid, runtime_archive
-from package_identities import package_names
 
-COMPONENTS={'packages':'enzimos-rust-packages','installer':'enzimos-rust-installer',
-            'remote-access':'enzimos-rust-remote-access','recovery-ui':'enzimos-rust-recovery-ui',
-            'updates':'enzimos-rust-updates'}
+COMPONENTS={'packages':'enzimos-native-runtime','installer':'enzimos-installer',
+            'remote-access':'enzimos-remote-access-runtime','recovery-ui':'enzimos-recovery-tools',
+            'updates':'enzimos-updates-runtime'}
 
 
 def owned_paths(repository_root):
@@ -22,7 +21,7 @@ def owned_paths(repository_root):
         paths.update(spec['binaries'].values())
         paths.update(row['target'] for row in spec.get('resources', {}).values())
         paths.add(f'usr/share/enzimos/rust-candidates/{component}/build.json')
-        paths.update(f'usr/share/licenses/{identity}/LICENSE' for identity in package_names(name))
+        paths.add(f'usr/share/licenses/{name}/LICENSE')
     return paths
 
 
@@ -63,7 +62,7 @@ def stage(summary_path, media, repository_root):
         }.get(component, r'0\.2\.0')
         match = re.fullmatch(rf'({upstream})-([1-9][0-9]{{0,3}})', version) if isinstance(version, str) else None
         actual = record.get('package_name')
-        if (actual not in package_names(name) or match is None
+        if (actual != name or match is None
                 or record.get('automatic_activation') is not False or record.get('elf_count')!=len(spec['binaries'])
                 or package.is_symlink() or not package.is_file() or not 0<package.stat().st_size<=128*1024**2):
             raise Invalid('paired Rust runtime package identity')
@@ -89,19 +88,15 @@ def stage(summary_path, media, repository_root):
                     raise Invalid('unsafe Rust runtime archive member')
                 seen.add(member.name)
                 if member.isdir():
-                    if member.mode!=0o755 or (not any(p.startswith(member.name.rstrip('/')+'/') for p in expected | {f'usr/share/licenses/{actual}/LICENSE'}) and not wants_directory(member.name)):
+                    if member.mode!=0o755 or (not any(p.startswith(member.name.rstrip('/')+'/') for p in expected) and not wants_directory(member.name)):
                         raise Invalid('unexpected Rust runtime directory')
                     continue
                 if member.size>32*1024**2:raise Invalid('Rust runtime member bound')
                 data=archive.extractfile(member).read()
                 if member.name=='.PKGINFO':info=data.decode()
                 elif member.name in ('.MTREE','.BUILDINFO'):pass
-                elif member.name not in expected and member.name != f'usr/share/licenses/{actual}/LICENSE':raise Invalid('unexpected Rust runtime payload')
+                elif member.name not in expected:raise Invalid('unexpected Rust runtime payload')
                 else:files[member.name]=(data,member.mode)
-        if actual != name and license_path not in files:
-            current_license = f'usr/share/licenses/{actual}/LICENSE'
-            if current_license in files:
-                files[license_path] = files.pop(current_license)
         if set(files)!=expected or info is None:raise Invalid('incomplete Rust runtime payload')
         for line in ('pkgname = '+actual,'pkgver = '+record['version'],'arch = x86_64'):
             if info.splitlines().count(line)!=1:raise Invalid('Rust runtime archive identity')

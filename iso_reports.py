@@ -28,7 +28,7 @@ DEVELOPER_MANIFEST = 'usr/share/enzimos/developer/extension/manifest.json'
 SINGLE = {
     'policy': 'enzimos-native-policy',
     'backend': 'enzimos-system-backend',
-    'update': 'enzimos-update-client',
+    'update': 'enzimos-updates',
     'mcp': 'enzui-mcp-center',
     'activity': 'enzimos-activity-service',
 }

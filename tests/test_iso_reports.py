@@ -42,10 +42,10 @@ class IsoReports(unittest.TestCase):
                 units + 'timers.target.wants/enzimos-update-refresh.timer': (
                     '../enzimos-update-refresh.timer', 0o777),
             }
-            package(archive, 'enzimos-update-client', '0.1.0-167', members)
+            package(archive, 'enzimos-updates', '0.1.0-167', members)
             iso_reports.require_rolling_update_client(archive)
             members[iso_reports.UPDATE_MATERIAL + 'root.json'] = (b'{}', 0o644)
-            package(archive, 'enzimos-update-client', '0.1.0-167', members)
+            package(archive, 'enzimos-updates', '0.1.0-167', members)
             with self.assertRaisesRegex(Invalid, 'TUF enrollment'):
                 iso_reports.require_rolling_update_client(archive)
 

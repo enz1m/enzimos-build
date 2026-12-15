@@ -48,7 +48,7 @@ providers = ['enzimos-keyring', 'libsecret', 'libmalcontent', 'noto-fonts-cjk', 
              'fcitx5-gtk', 'fcitx5-qt', 'fcitx5-chinese-addons', 'fcitx5-mozc',
              'fcitx5-rime', 'fcitx5-hangul',
              'udisks2', 'gst-plugins-base', 'gst-plugins-good', 'gst-plugins-ugly',
-             'gst-plugin-pipewire', 'gst-libav', 'colord', 'enzimos-activity-service', 'enzimos-update-client']
+             'gst-plugin-pipewire', 'gst-libav', 'colord', 'enzimos-activity-service', 'enzimos-updates']
 command(['pacman', '-Q', *providers])
 assert json.loads(command(['/usr/lib/enzimos-native/enzimos-policy', 'desktop', 'setup', '--root', '/']))['changed'] == []
 for service in ['greetd', 'enzui-lock', 'passwd']:

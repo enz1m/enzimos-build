@@ -30,7 +30,7 @@ def build(source,license_path,output,release=1,package_name=None):
                     if line.startswith('pkgname=')]
         if len(declared) != 1:raise Invalid('recipe package identity count')
         package_name = declared[0]
-    if package_name not in ('enzimos-native-policy','enzimos-native-policy-v2','enzimos-system-backend','enzimos-update-client'):raise Invalid('unreviewed authored package name')
+    if package_name not in ('enzimos-native-policy','enzimos-system-backend','enzimos-updates'):raise Invalid('unreviewed authored package name')
     if '\npkgname='+package_name+'\n' not in '\n'+recipe_template:raise Invalid('recipe package identity mismatch')
     if shutil.disk_usage(Path(output).absolute().parent).free<FREE_FLOOR+16*1024**2:raise Invalid('space floor')
     output=new_output(output);manifest={}

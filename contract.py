@@ -169,10 +169,6 @@ def validate_catalogue(root):
         same(app['delivery'], 'native' if name in ('terminal', 'store') else 'project-flatpak', 'app.delivery')
         same(app['flatpak_id'], None, 'app.unqualified-id')
     fields = 'schema_version contract_kind required_roles unqualified_gates deferred_gates artifact_versions_and_hashes image_builder installer_backend'
-    if 'package_replacements' in artifacts:
-        from package_identities import REPLACEMENTS
-        fields += ' package_replacements'
-        strict_baseline(artifacts['package_replacements'], REPLACEMENTS)
     object_fields(artifacts, fields, 'artifacts')
     same(artifacts['schema_version'], 1, 'artifacts.version')
     same(artifacts['contract_kind'], 'coarse-roles-not-dependency-closure', 'artifacts.kind')

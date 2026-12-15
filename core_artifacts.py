@@ -7,7 +7,6 @@ from pathlib import Path
 import tarfile
 from contract import Invalid, load, digest
 from native_package_audit import audit
-from package_identities import package_names
 
 MAX_ARTIFACT=256*1024
 
@@ -34,7 +33,7 @@ def audit_exports(text,inputs,output):
         source=Path(inputs)/'iso-stage'/('core-source-'+label);report=load(source/'original-build.json');entries={}
         role = 'enzimos-native-policy' if label == 'native' else 'enzimos-system-backend'
         package_name = report.get('package_name', role)
-        if package_name not in package_names(role):
+        if package_name != role:
             raise Invalid('core source receipt package identity')
         for name in ('policy.tar','PKGBUILD','native-policy.install','LICENSE','makepkg.conf'):
             if digest(source/name)!=report['build_inputs'][name]:raise Invalid('core source receipt mismatch')

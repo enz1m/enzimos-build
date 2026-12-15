@@ -6,7 +6,6 @@ set -uo pipefail
 expected_encrypt=yes # Set by the test harness from its explicit answers.
 fail=0
 check() { if eval "$2" >/dev/null 2>&1; then printf 'ENZIMOS_FIRSTBOOT_OK %s\n' "$1"; else printf 'ENZIMOS_FIRSTBOOT_FAIL %s\n' "$1"; fail=1; fi; }
-check_package_role() { pacman -Q "$1-v2" 2>/dev/null || pacman -Q "$1"; }
 state=$(systemctl is-system-running --wait 2>/dev/null); printf 'ENZIMOS_FIRSTBOOT_STATE %s\n' "$state"
 systemctl --failed --no-legend --plain | sed 's/^/ENZIMOS_FIRSTBOOT_FAILED_UNIT /'
 [[ -f /var/cache/enzui-greeter/greeter-session.log ]] && tail -60 /var/cache/enzui-greeter/greeter-session.log | sed "s/^/ENZIMOS_FIRSTBOOT_GREETER_LOG /"
@@ -37,8 +36,7 @@ check snapper-home 'snapper --no-dbus -c home list'
 check admin-wheel 'id -nG admin | grep -qw wheel'
 check root-locked 'passwd -S root | grep -q " L "'
 check admin-password 'passwd -S admin | grep -q " P "'
-check packages-installed 'check_package_role enzimos-rust-packages && check_package_role enzimos-native-policy &&
-    pacman -Q enzimos-rust-installer enzimos-rust-remote-access enzimos-rust-recovery-ui enzimos-rust-updates enzimos-system-backend enzimos-update-client enzimos-remote-access &&
+check packages-installed 'pacman -Q enzimos-native-runtime enzimos-native-policy enzimos-installer enzimos-remote-access-runtime enzimos-recovery-tools enzimos-updates-runtime enzimos-system-backend enzimos-updates enzimos-remote-access &&
     (( $(pacman -Q | wc -l) >= 600 ))'
 check firmware-intel-wifi 'compgen -G "/usr/lib/firmware/iwlwifi-*" >/dev/null'
 check firmware-amdgpu '[[ -d /usr/lib/firmware/amdgpu ]]'

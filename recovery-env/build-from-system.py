@@ -20,10 +20,10 @@ ROOTS = (
     'noto-fonts', 'ttf-dejavu', 'fontconfig', 'linux-firmware-intel', 'linux-firmware-amdgpu',
     'linux-firmware-radeon', 'linux-firmware-realtek', 'linux-firmware-atheros',
     'linux-firmware-mediatek', 'linux-firmware-broadcom', 'linux-firmware-other',
-    'intel-ucode', 'amd-ucode', 'enzimos-native-policy', 'enzimos-rust-packages',
+    'intel-ucode', 'amd-ucode', 'enzimos-native-policy', 'enzimos-native-runtime',
     # Restore admission checks the full native policy runtime, including its update workers.
-    'enzimos-rust-updates',
-    'enzimos-rust-recovery-ui', 'xdg-desktop-portal-hyprland', 'tomlplusplus', 'libheif',
+    'enzimos-updates-runtime',
+    'enzimos-recovery-tools', 'xdg-desktop-portal-hyprland', 'tomlplusplus', 'libheif',
     'libjxl', 'gdk-pixbuf2', 'libei', 'xcb-util-errors', 'xcb-util-wm', 'hyprlang', 'hyprutils',
     'libdisplay-info', 'xorg-xwayland', 'xorg-xkbcomp', 'xkeyboard-config', 'lua',
     'libxcursor', 're2', 'muparser', 'libcanberra', 'libzip',
@@ -91,7 +91,7 @@ def recovery_packages(database=Path("/var/lib/pacman/local")):
         name = dependency if dependency in packages else provides[dependency]
         # Packaged greetd depends on the desktop greeter. Recovery launches
         # its own kiosk from the explicitly staged desktop paths below.
-        if name in ('enzimos-desktop-runtime', 'enzimos-desktop-runtime-v2') or name in chosen:
+        if name == 'enzimos-desktop-runtime' or name in chosen:
             continue
         chosen.add(name)
         entry, dependencies = packages[name]

@@ -32,7 +32,7 @@ checked('login-editor',run('su','-','admin','-c','printf %s "$EDITOR"').strip()=
 for command in ('less','man','unzip','zip','7z','htop','lsof','tree','wget','hostname'):
     checked('command-'+command,subprocess.run(['sh','-c','command -v '+command],stdout=subprocess.DEVNULL).returncode==0)
 checked('bash-completion',Path('/usr/share/bash-completion/bash_completion').is_file())
-for name in ('lib32-mesa','lib32-vulkan-intel','lib32-vulkan-radeon','lib32-vulkan-nouveau','lib32-pipewire','lib32-alsa-plugins','lib32-gamemode','gamemode','ttf-liberation','enzimos-update-client'):
+for name in ('lib32-mesa','lib32-vulkan-intel','lib32-vulkan-radeon','lib32-vulkan-nouveau','lib32-pipewire','lib32-alsa-plugins','lib32-gamemode','gamemode','ttf-liberation','enzimos-updates'):
     checked('installed-'+name,any(line.startswith(name+' ') for line in run('pacman','-Q',name).splitlines()))
 for path in ('/usr/lib32/libvulkan_intel.so','/usr/lib32/libvulkan_radeon.so','/usr/lib32/libgamemode.so.0'):
     checked('elf32-'+Path(path).name,'ELF 32-bit' in run('file','-L',path))

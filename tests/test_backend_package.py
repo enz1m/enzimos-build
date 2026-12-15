@@ -40,7 +40,7 @@ class BackendPackageTests(unittest.TestCase):
             runtime = root/'runtime'
             runtime.write_bytes(b'runtime fixture')
             info = (b'pkgname = enzimos-native-policy\npkgver = 0.1.0-155\n'
-                    b'depend = enzimos-rust-packages=0.2.0-2\n')
+                    b'depend = enzimos-native-runtime=0.2.0-2\n')
             with tarfile.open(policy, 'w') as archive:
                 member = tarfile.TarInfo('.PKGINFO')
                 member.size = len(info)
@@ -54,7 +54,7 @@ class BackendPackageTests(unittest.TestCase):
             }))
             runtime_summary = root/'runtime.json'
             candidate = {
-                'package_name': 'enzimos-rust-packages', 'version': '0.2.0-2',
+                'package_name': 'enzimos-native-runtime', 'version': '0.2.0-2',
                 'elf_count': 11, 'package': runtime.name,
                 'sha256': hashlib.sha256(runtime.read_bytes()).hexdigest(),
             }
@@ -64,7 +64,7 @@ class BackendPackageTests(unittest.TestCase):
             recipe = package.backend_recipe((package.SOURCE/'PKGBUILD.in').read_text(),
                                             policy_version, runtime_record['version'])
             self.assertIn("'enzimos-native-policy=0.1.0-155'", recipe)
-            self.assertIn("'enzimos-rust-packages=0.2.0-2'", recipe)
+            self.assertIn("'enzimos-native-runtime=0.2.0-2'", recipe)
             with self.assertRaisesRegex(Invalid, 'paired native backend runtime package required'):
                 package.paired_inputs(policy_report, runtime_summary, expected_elfs=10)
             candidate['version'] = '0.2.0-1'

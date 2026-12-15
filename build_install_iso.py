@@ -225,7 +225,7 @@ def live_root(verified, cohort, desktop, out, version_file, policy_package, inst
 
 def build_media_initrd(root, artifacts, media, out, kernel, signed, shared=False):
     config = (root / 'etc/mkinitcpio-live.conf').read_text()
-    rescue_config = (root / 'usr/lib/enzimos-native/recovery-rust-mkinitcpio.conf').read_text()
+    rescue_config = (root / 'usr/lib/enzimos-native/recovery-image-mkinitcpio.conf').read_text()
     rescue_modules = re.search(r'^MODULES=\(([^)]*)\)$', rescue_config, re.MULTILINE)
     if rescue_modules is None or not rescue_modules[1]:
         raise Invalid('missing rescue initramfs modules')
@@ -237,7 +237,7 @@ def build_media_initrd(root, artifacts, media, out, kernel, signed, shared=False
 
     # The installed recovery hook replaces /init. Media rescue enters its own PID 1 via rdinit.
     hooks = root / 'usr/lib/initcpio/install'
-    hook = (hooks / 'enzimos-rust-recovery').read_text()
+    hook = (hooks / 'enzimos-recovery-image').read_text()
     installed_init = '    add_binary /usr/lib/enzimos-native/enzimos-recovery-image-init /init\n'
     if hook.count(installed_init) != 1:
         raise Invalid('media initramfs hook contract changed')
@@ -544,7 +544,6 @@ def stage_flatpaks(media, flatpak=None, enzimos_flatpak=None, *, installer_versi
 
 
 def stage_recovery_env(report, media):
-    from package_identities import package_names
     built = load(report)
     source = Path(built.get('package', ''))
     if built.get('status') != 'PASS-recovery-env-built' or not source.is_file():
@@ -553,13 +552,11 @@ def stage_recovery_env(report, media):
     names = [field for field in fields if field.startswith('pkgname = ')]
     versions = [field.removeprefix('pkgver = ') for field in fields if field.startswith('pkgver = ')]
     match = re.fullmatch(r'0\.1\.0-([1-9][0-9]{0,3})', versions[0]) if len(versions) == 1 else None
-    allowed = package_names('enzimos-recovery-env')
-    if len(names) != 1 or names[0].removeprefix('pkgname = ') not in allowed or match is None:
+    if names != ['pkgname = enzimos-recovery-env'] or match is None:
         raise Invalid('unexpected recovery environment package identity')
     destination = media/'recovery-env.pkg.tar.zst'
     shutil.copyfile(source, destination)
-    return {'release': int(match[1]), 'sha256': digest(destination),
-            **({'package_name': allowed[0]} if names[0] == 'pkgname = ' + allowed[0] else {})}
+    return {'release': int(match[1]), 'sha256': digest(destination)}
 
 
 def write_media_checksums(media):
@@ -758,7 +755,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         updater = None
         if update_build:
             updater = load(update_build)
-            if updater.get('package_name') != 'enzimos-update-client' or digest(Path(updater['package'])) != updater['sha256']:raise Invalid('reviewed update client build required')
+            if updater.get('package_name') != 'enzimos-updates' or digest(Path(updater['package'])) != updater['sha256']:raise Invalid('reviewed update client build required')
             shutil.copyfile(updater['package'], media/'update-client.pkg.tar.zst')
         recovery_env = stage_recovery_env(recovery_env_build, media) if recovery_env_build and system_image is None else None
         broker = None
@@ -790,8 +787,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             destination=media/('rust-'+component+'.pkg.tar.zst')
             shutil.copyfile(runtime_admission/destination.name, destination)
             if digest(destination) != native_rust[component]['sha256']:raise Invalid('admitted Rust target archive changed during image assembly')
-        manifest = {'native_rust':native_rust, 'native_apps':native_apps, 'activity_service':activity, 'ai_runtime':ai_runtime, 'secure_media':secure_media, 'schema': 1, 'label': label, 'development_artifact': True, 'release_authorized': False, 'native_policy': {'release': pbuild['release'], 'sha256': pbuild['sha256'],
-                                                             **({'package_name': pbuild['package_name']} if pbuild.get('package_name') == 'enzimos-native-policy-v2' else {})},
+        manifest = {'native_rust':native_rust, 'native_apps':native_apps, 'activity_service':activity, 'ai_runtime':ai_runtime, 'secure_media':secure_media, 'schema': 1, 'label': label, 'development_artifact': True, 'release_authorized': False, 'native_policy': {'release': pbuild['release'], 'sha256': pbuild['sha256']},
                     'cohort_plan_sha256': digest(cohort/'resolution/resolution.json'), 'package_count': len(by_name), 'nvidia_conditional': sorted(nvidia & set(by_name)), 'trust_lock_sha256': digest(trust_lock),
                     'review_before': lock['review_before'], 'kernel': live['kernel'], 'live': {'packages': live['packages'], 'excluded': live['excluded'], 'graphical_installer': True, 'native_installer': native_installer}, 'installer_sha256': digest(out/'live/root/usr/lib/enzimos-installer/enzimos-install.sh'), 'desktop_preview_files': desktop_files, 'flatpaks': flatpaks, **enzimos_flatpaks, 'update_client': None if updater is None else {'release':updater['release'],'sha256':updater['sha256']}, **({} if recovery_env is None else {'recovery_env': recovery_env}), 'mcp_center': None if broker is None else {'release':broker['release'],'sha256':broker['sha256']}, 'backend': None if backend is None else {'release': backend['release'], 'sha256': backend['sha256']}}
         if desktop_package:
