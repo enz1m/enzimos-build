@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
+import hashlib
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -12,6 +14,16 @@ import recovery_env  # noqa: E402
 
 
 class RecoveryEnvironmentSources(unittest.TestCase):
+    def test_recipe_checksums_match_its_sources(self):
+        recipe = Path(__file__).resolve().parents[1]/'recovery-env'
+        text = (recipe/'PKGBUILD').read_text()
+        sources = re.search(r'^source=\(([^)]*)\)', text, re.M)[1].split()
+        sums = re.search(r'^sha256sums=\(([^)]*)\)', text, re.M)[1].split()
+        self.assertEqual(len(sources), len(sums))
+        for source, digest in zip(sources, sums):
+            body = (recipe/source.strip("'")).read_bytes()
+            self.assertEqual(hashlib.sha256(body).hexdigest(), digest.strip("'"), source)
+
     def test_builder_scripts_replace_recovery_ui_copies(self):
         for name in ('recovery-env-publish-archive', 'recovery-env-root.sh'):
             self.assertEqual(recovery_env.env_source(name), recovery_env.LOCAL_ENV/name)

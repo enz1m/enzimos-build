@@ -800,7 +800,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
                 raise Invalid('bounded IPTS DKMS package required')
             pkginfo = subprocess.check_output(['bsdtar', '-qxOf', source, '.PKGINFO'], text=True).splitlines()
             versions = [row.removeprefix('pkgver = ') for row in pkginfo if row.startswith('pkgver = ')]
-            if ('pkgname = enzimos-ipts-dkms' not in pkginfo or 'arch = any' not in pkginfo
+            if ('pkgname = enzimos-driver-ipts' not in pkginfo or 'arch = any' not in pkginfo
                     or 'depend = dkms' not in pkginfo or len(versions) != 1):
                 raise Invalid('unexpected IPTS DKMS package identity')
             destination = media/'ipts-dkms.pkg.tar.zst'

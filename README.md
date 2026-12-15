@@ -177,7 +177,7 @@ to a temporary `DESTDIR`. Add the daemon to the desktop stage with:
 sudo python3 stage_surface_touch.py ~/my-desktop --iptsd-stage "$IPTSD_STAGE"
 ```
 
-When `enzimos-ipts-dkms` is published, the ISO bundles it and the matching
+When `enzimos-driver-ipts` is published, the ISO bundles it and the matching
 Arch build dependencies. The installer selects that cohort only when it
 detects the IPTS MEI client. DKMS's pacman hooks build for Linux and Linux LTS
 and rebuild on kernel and header updates. The live installer uses external

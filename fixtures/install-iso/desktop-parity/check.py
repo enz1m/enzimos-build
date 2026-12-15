@@ -44,7 +44,7 @@ for path in ['/etc/sudoers.d', '/etc/pam.d/greetd', '/usr/lib/enzui/enzui-greete
     assert Path(path).stat().st_uid == 0, path
 extension = Path('/usr/share/accountsservice/interfaces/com.endlessm.ParentalControls.AppFilter.xml')
 assert extension.is_symlink() and str(extension.readlink()) == '../../dbus-1/interfaces/' + extension.name
-providers = ['enzimos-keyring', 'libsecret', 'libmalcontent', 'noto-fonts-cjk', 'fcitx5',
+providers = ['oo7-enzimos', 'libsecret', 'libmalcontent', 'noto-fonts-cjk', 'fcitx5',
              'fcitx5-gtk', 'fcitx5-qt', 'fcitx5-chinese-addons', 'fcitx5-mozc',
              'fcitx5-rime', 'fcitx5-hangul',
              'udisks2', 'gst-plugins-base', 'gst-plugins-good', 'gst-plugins-ugly',

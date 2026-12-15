@@ -163,7 +163,7 @@ class NativePayload(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); media = root / 'media'; media.mkdir()
             result = stage(self.fixture(root, 'keyring', version='0.7.1'), media, 'keyring')
-            self.assertEqual(result['package_name'], 'enzimos-keyring')
+            self.assertEqual(result['package_name'], 'oo7-enzimos')
             self.assertEqual(result['replaces'], 'gnome-keyring')
         for case in ('missing-keyring-pam', 'missing-keyring-helper', 'no-conflict', 'unpatched-keyring'):
             with self.subTest(component='keyring', case=case), tempfile.TemporaryDirectory() as directory:

@@ -58,7 +58,7 @@ class IsoReports(unittest.TestCase):
                        'usr/lib/sysusers.d/greetd.conf': (b'u greeter\n', 0o644)}
             relations = ''.join(f'conflict = {n}\nreplaces = {n}\nprovides = {n}=0.10.3\n'
                                 for n in ('greetd', 'greetd-agreety'))
-            archive = package(root / 'enzimos-greetd-0.10.3.enzimos1-2-x86_64.pkg.tar.zst', 'enzimos-greetd',
+            archive = package(root / 'greetd-enzimos-0.10.3.enzimos1-2-x86_64.pkg.tar.zst', 'greetd-enzimos',
                               '0.10.3.enzimos1-2', members, relations)
             report = iso_reports.native_report('greetd', archive)
             self.assertEqual((report['version'], report['release'], report['replaces']), ('0.10.3.enzimos1', 2, 'greetd'))

@@ -14,7 +14,7 @@ import sys
 
 DATA = Path('/usr/lib/enzimos/recovery-env')
 ROOTS = (
-    'base', 'linux', 'mkinitcpio', 'plymouth', 'enzimos-greetd', 'sudo', 'pam', 'shadow',
+    'base', 'linux', 'mkinitcpio', 'plymouth', 'greetd-enzimos', 'sudo', 'pam', 'shadow',
     'networkmanager', 'iproute2', 'iputils', 'openssh', 'cifs-utils', 'cryptsetup', 'btrfs-progs',
     'dosfstools', 'exfatprogs', 'ntfs-3g', 'e2fsprogs', 'restic', 'mesa', 'vulkan-icd-loader',
     'noto-fonts', 'ttf-dejavu', 'fontconfig', 'linux-firmware-intel', 'linux-firmware-amdgpu',

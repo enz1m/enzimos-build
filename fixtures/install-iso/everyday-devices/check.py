@@ -89,7 +89,7 @@ def foundation():
 
 def mount_service():
     """Check installed mount service registration and absence of competing GVfs backends."""
-    run(['pacman', '-Q', 'enzimos-mount', 'enzimos-aft-mtp', 'sshfs', 'smbclient', 'libmtp', 'ifuse', 'usbmuxd'])
+    run(['pacman', '-Q', 'enzimos-mount', 'android-file-transfer-enzimos', 'sshfs', 'smbclient', 'libmtp', 'ifuse', 'usbmuxd'])
     for gone in ['gvfs', 'gvfs-smb', 'gvfs-mtp', 'android-file-transfer']:
         assert run(['pacman', '-Q', gone], ok=False).returncode != 0, gone
     activatable = run(['busctl', '--system', 'call', 'org.freedesktop.DBus', '/org/freedesktop/DBus',
