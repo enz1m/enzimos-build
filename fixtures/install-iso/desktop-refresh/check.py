@@ -39,7 +39,7 @@ assert 'Authentication' not in ctl('-j','clients')
 status='/home/admin/.local/state/enzui/auth-fixture-status'
 command=f"pkexec /usr/bin/true; printf '%s\\n' \"$?\" > {status}"
 ctl('dispatch','hl.dsp.exec_cmd('+json.dumps(command)+')')
-wait('polkit dialog missing',lambda:'dev.enzui.Authentication' in ctl('-j','clients'))
+wait('polkit dialog missing',lambda:'dev.enzim.Authentication' in ctl('-j','clients'))
 print('ENZIMOS_DESKTOP_AUTH_UP',flush=True)
 wait('polkit approval missing',lambda:Path(status).exists() and Path(status).stat().st_size>0,limit=150)
 assert Path(status).read_text().strip()=='0'

@@ -14,7 +14,7 @@ class NativePayload(unittest.TestCase):
         name, status, executable = COMPONENTS[component]
         package = root/'native.pkg.tar.zst'; body = b'fixture native executable'
         patched = component == 'keyring' and case != 'unpatched-keyring'
-        if patched: body += b' dev.enzui.SecretPrompter1'
+        if patched: body += b' dev.enzim.SecretPrompter1'
         identity = 'wrong' if case == 'identity' else name
         arch = 'any' if component == 'archive-keyring' else 'x86_64'
         info = f'pkgname = {identity}\npkgver = {version}-1\narch = {arch}\n'.encode()

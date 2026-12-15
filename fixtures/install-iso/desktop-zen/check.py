@@ -52,7 +52,7 @@ assert 'Authentication' not in ctl('-j','clients')
 status='/home/admin/.local/state/enzui/auth-fixture-status'
 command=f"pkexec /usr/bin/true; printf '%s\\n' \"$?\" > {status}"
 ctl('dispatch','hl.dsp.exec_cmd('+json.dumps(command)+')')
-wait('polkit dialog missing',lambda:'dev.enzui.Authentication' in ctl('-j','clients'))
+wait('polkit dialog missing',lambda:'dev.enzim.Authentication' in ctl('-j','clients'))
 print('ENZIMOS_DESKTOP_AUTH_UP',flush=True)
 wait('polkit approval missing',lambda:Path(status).exists() and Path(status).stat().st_size>0,limit=150)
 assert Path(status).read_text().strip()=='0'
@@ -104,9 +104,9 @@ if 'app.zen_browser.zen' in apps:
     print('ENZIMOS_DESKTOP_APP_UP',flush=True)
     time.sleep(30)
     print('ENZIMOS_ZEN_PORTAL_REVIEW_READY',flush=True)
-    wait('native browser portal missing',lambda:'dev.enzui.FileChooser' in ctl('-j','clients'),limit=300)
+    wait('native browser portal missing',lambda:'dev.enzim.FileChooser' in ctl('-j','clients'),limit=300)
     print('ENZIMOS_ZEN_NATIVE_PORTAL_UP',flush=True)
-    wait('native browser portal close',lambda:'dev.enzui.FileChooser' not in ctl('-j','clients'),limit=300)
+    wait('native browser portal close',lambda:'dev.enzim.FileChooser' not in ctl('-j','clients'),limit=300)
 ctl('dispatch','hl.dsp.exec_cmd('+json.dumps('ENZUI_SETTINGS_PAGE=agents/permissions enzui-settings')+')')
 wait('Settings missing',lambda:alive('enzui-settings','admin'))
 print('ENZIMOS_SETTINGS_AGENTS_UP',flush=True)

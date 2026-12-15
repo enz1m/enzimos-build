@@ -24,9 +24,9 @@ sock=Path(f'/run/user/{uid}/enzui/center.sock');assert stat.S_IMODE(sock.stat().
 assert stat.S_IMODE(sock.parent.stat().st_mode)==0o700
 control=Path('/home/admin/.local/state/enzui/control.credential.json');assert control.stat().st_uid==uid and stat.S_IMODE(control.stat().st_mode)==0o600
 subprocess.run(env+['enzui-center','credentials'],check=True,stdout=subprocess.DEVNULL)
-assistant=control.parent/'agents/dev.enzui.Assistant.credential.json'
+assistant=control.parent/'agents/dev.enzim.Assistant.credential.json'
 assert assistant.stat().st_uid==uid and stat.S_IMODE(assistant.stat().st_mode)==0o600
-assert not Path('/home/admin/.config/enzui/agents/dev.enzui.Assistant.credential.json').exists()
+assert not Path('/home/admin/.config/enzui/agents/dev.enzim.Assistant.credential.json').exists()
 assistant_identity=hashlib.sha256(assistant.read_bytes()).hexdigest()
 p=subprocess.Popen(env+['enzui-mcp','--credential',str(assistant)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
 def send(body):p.stdin.write(json.dumps(body)+'\n');p.stdin.flush()

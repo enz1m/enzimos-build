@@ -140,9 +140,9 @@ class FlatpakMediaTests(unittest.TestCase):
         }))
         fleet, runtimes, graphics = build_install_iso.offline_refs(apps)
         self.assertEqual((len(fleet), len(runtimes), len(graphics)), (len(apps) + 1, 14, 6))
-        repo = ours/'usb/.ostree/repo/refs/mirrors/org.enzimos.Apps'
+        repo = ours/'usb/.ostree/repo/refs/mirrors/dev.enzim.Apps'
         for directory, collection, refs in (
-            (ours, 'org.enzimos.Apps', fleet),
+            (ours, 'dev.enzim.Apps', fleet),
             (ours, 'org.flathub.Stable', runtimes),
             (flathub, 'org.flathub.Stable', graphics),
         ):
@@ -194,7 +194,7 @@ class FlatpakMediaTests(unittest.TestCase):
             ('without-gl', [platform, va], 'org.flathub.Stable', False),
             ('without-extra', [platform, gl, va], 'org.flathub.Stable', False),
             ('without-vaapi', [platform, gl, gl + '-extra'], 'org.flathub.Stable', False),
-            ('wrong-collection', [platform, gl, gl + '-extra', va], 'org.enzimos.Apps', False),
+            ('wrong-collection', [platform, gl, gl + '-extra', va], 'dev.enzim.Apps', False),
         ):
             with self.subTest(name=name):
                 ours = source(self.root, name, 'enzimos.flatpakrepo', [BROWSER],

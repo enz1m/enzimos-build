@@ -58,7 +58,7 @@ def prepare(output, flathub_descriptor, sideloads):
 
         for directory, name, collection in (
             (flathub, 'flathub', 'org.flathub.Stable'),
-            (enzimos, 'enzimos', 'org.enzimos.Apps'),
+            (enzimos, 'enzimos', 'dev.enzim.Apps'),
         ):
             run(env, 'remote-add', '--user', '--from', '--no-follow_redirect',
                 '--no-authenticator-install', name, directory / f'{name}.flatpakrepo')

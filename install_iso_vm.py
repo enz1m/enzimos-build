@@ -180,7 +180,7 @@ def payload_iso(out, build):
             for source, destination in (
                 (live/'installer-session.sh', 'lib/enzimos-installer-ui/installer-session'),
                 (live/'installer-hyprland.lua', 'share/enzimos-installer-ui/hyprland.lua'),
-                (ui/'assets/org.enzimos.Installer.svg', 'share/icons/hicolor/scalable/apps/org.enzimos.Installer.svg'),
+                (ui/'assets/dev.enzim.Installer.svg', 'share/icons/hicolor/scalable/apps/dev.enzim.Installer.svg'),
             ):
                 target = stage/'data/usr'/destination
                 target.parent.mkdir(parents=True, exist_ok=True)
