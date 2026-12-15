@@ -94,13 +94,13 @@ def mount_service():
         assert run(['pacman', '-Q', gone], ok=False).returncode != 0, gone
     activatable = run(['busctl', '--system', 'call', 'org.freedesktop.DBus', '/org/freedesktop/DBus',
                        'org.freedesktop.DBus', 'ListActivatableNames']).stdout
-    assert 'org.enzimos.MountSystem1' in activatable
-    assert Path('/usr/share/dbus-1/services/org.enzimos.Mount1.service').is_file()
-    assert run(['pkaction', '--action-id', 'org.enzimos.mount.user-mount', '--verbose']).stdout.count('implicit active:   yes') == 1
+    assert 'dev.enzim.MountSystem1' in activatable
+    assert Path('/usr/share/dbus-1/services/dev.enzim.Mount1.service').is_file()
+    assert run(['pkaction', '--action-id', 'dev.enzim.mount.user-mount', '--verbose']).stdout.count('implicit active:   yes') == 1
     wants = Path('/usr/lib/systemd/user/enzui-session.target.wants/enzimos-mountd.service')
     assert wants.is_symlink() and os.readlink(wants) == '../enzimos-mountd.service'
     assert run(['systemctl', 'is-active', 'enzimos-mount-cleanup.service']).stdout.strip() == 'active'
-    assert run(['pkaction', '--action-id', 'org.enzimos.mount.boot-mount', '--verbose']).stdout.count('implicit active:   auth_admin_keep') == 1
+    assert run(['pkaction', '--action-id', 'dev.enzim.mount.boot-mount', '--verbose']).stdout.count('implicit active:   auth_admin_keep') == 1
     assert Path('/usr/lib/systemd/user/gvfs-metadata.service.d/50-enzimos-disabled.conf').is_file()
     # The root service starts on demand and exits when idle; nothing listens.
     assert run(['systemctl', 'is-active', 'enzimos-mount-system.service'], ok=False).returncode != 0

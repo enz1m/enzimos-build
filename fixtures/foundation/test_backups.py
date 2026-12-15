@@ -32,7 +32,7 @@ def prepare_data():
     shutil.copyfile('/usr/bin/true',DATA/'capability');(DATA/'capability').chmod(0o755)
     run(['setcap','cap_net_bind_service=ep',DATA/'capability'])
     os.link(DATA/'owned.txt',DATA/'hardlink');(DATA/'symlink').symlink_to('owned.txt')
-    home=Path('/home/enzimos-admin/.var/app/org.enzimos.Fixture');home.mkdir(parents=True,exist_ok=True)
+    home=Path('/home/enzimos-admin/.var/app/dev.enzim.Fixture');home.mkdir(parents=True,exist_ok=True)
     (home/'hidden-data').write_text('hidden-home-in-backup\n');run(['chown','-R','1000:1000','/home/enzimos-admin/.var'])
     flatpak=Path('/var/lib/flatpak');flatpak.mkdir(exist_ok=True);(flatpak/'enzimos-fixture-data').write_text('representative-system-flatpak-path-not-an-installed-flatpak\n')
     cache=Path('/var/cache/pacman/pkg');cache.mkdir(parents=True,exist_ok=True)
@@ -138,7 +138,7 @@ def exclusions():
         CHECK(p not in paths,'excluded content present: '+p)
     CHECK(not any('/.snapshots/' in p for p in paths),'recursive snapshot history included')
     CHECK(not any(p.startswith('/backup-source/system/backup-repository/') for p in paths),'destination recursively included')
-    CHECK('/backup-source/home/enzimos-admin/.var/app/org.enzimos.Fixture/hidden-data' in paths,'hidden home data omitted')
+    CHECK('/backup-source/home/enzimos-admin/.var/app/dev.enzim.Fixture/hidden-data' in paths,'hidden home data omitted')
     CHECK('/backup-source/system/var/lib/flatpak/enzimos-fixture-data' in paths,'representative system Flatpak path omitted')
     return {'inactive_swap_sleep_transient_authority_excluded':True,'recursive_snapshots_destinations_excluded':True,'hidden_data_included':True,'backup_access_excluded':True}
 

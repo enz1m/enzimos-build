@@ -128,7 +128,7 @@ def qualify(check,selection):
         else:
             protected={'points':sorted(row['id'] for row in backup.snapshots(config)),'inventory':native.output(['pacman','-Q']),'authority':native.authority_identity()}
             snapshot=max(backup.snapshots(config),key=lambda row:row['time'])['id']
-            backup_selective.export('delivery-source',snapshot,'/backup-source/home/enzimos-admin/.var/app/org.enzimos.Fixture/hidden-data')
+            backup_selective.export('delivery-source',snapshot,'/backup-source/home/enzimos-admin/.var/app/dev.enzim.Fixture/hidden-data')
             content=(d.registry.CONTROL/'restore-exports/delivery-source/content.bin').read_bytes();check(len(content)>1,'partial test needs bytes')
             # Subreaping is confined to this fixture's supervisor and copy descendants.
             library=ctypes.CDLL(None,use_errno=True);check(library.prctl(36,1,0,0,0)==0,'fixture subreaper setup failed')

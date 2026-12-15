@@ -54,11 +54,11 @@ def qualify(check,payload):
     # A real system Flatpak deployment from an original local fixture. A tiny
     # original runtime contains no third-party payload and is never launched.
     repo=BASE/'flatpak-repo';runtime=BASE/'runtime';(runtime/'usr').mkdir(parents=True);(runtime/'files').mkdir()
-    (runtime/'metadata').write_text('[Runtime]\nname=org.enzimos.BackupRuntime\nruntime=org.enzimos.BackupRuntime/x86_64/test\n')
+    (runtime/'metadata').write_text('[Runtime]\nname=dev.enzim.BackupRuntime\nruntime=dev.enzim.BackupRuntime/x86_64/test\n')
     (runtime/'usr/enzimos-runtime-marker').write_text('runtime-v1\n')
     native.run(['flatpak','build-finish',runtime])
     app=BASE/'application';(app/'files/bin').mkdir(parents=True)
-    (app/'metadata').write_text('[Application]\nname=org.enzimos.BackupProbe\nruntime=org.enzimos.BackupRuntime/x86_64/test\ncommand=probe\n')
+    (app/'metadata').write_text('[Application]\nname=dev.enzim.BackupProbe\nruntime=dev.enzim.BackupRuntime/x86_64/test\ncommand=probe\n')
     (app/'files/bin/probe').write_text('#!/bin/sh\nprintf "backup fixture\\n"\n');(app/'files/bin/probe').chmod(0o755)
     native.run(['flatpak','build-finish',app])
     # Fresh LAB signing key in guest RAM: local Flatpak content remains verified.
@@ -70,9 +70,9 @@ def qualify(check,payload):
     public=Path('/run/app-backup-flatpak-public.gpg');public.write_bytes(subprocess.check_output(['gpg','--homedir',str(signing),'--export']))
     native.run(['flatpak','build-update-repo','--gpg-sign='+fingerprint,'--gpg-homedir='+str(signing),repo])
     native.run(['flatpak','remote-add','--system','--no-enumerate','--gpg-import='+str(public),'enzimos-backup-lab',str(repo)])
-    native.run(['flatpak','install','--system','--noninteractive','enzimos-backup-lab','org.enzimos.BackupRuntime//test','org.enzimos.BackupProbe//test'])
-    app_commit=native.output(['flatpak','info','--system','--show-commit','org.enzimos.BackupProbe//test'])
-    runtime_commit=native.output(['flatpak','info','--system','--show-commit','org.enzimos.BackupRuntime//test'])
+    native.run(['flatpak','install','--system','--noninteractive','enzimos-backup-lab','dev.enzim.BackupRuntime//test','dev.enzim.BackupProbe//test'])
+    app_commit=native.output(['flatpak','info','--system','--show-commit','dev.enzim.BackupProbe//test'])
+    runtime_commit=native.output(['flatpak','info','--system','--show-commit','dev.enzim.BackupRuntime//test'])
     check(len(app_commit)==64 and len(runtime_commit)==64,'real Flatpak commits unavailable')
     # Quiesce writers because source capture does not lock the deployment globally.
     inventory=native.output(['pacman','-Q']);result=backup.backup();point=result['snapshot_id']
@@ -92,7 +92,7 @@ def qualify(check,payload):
     installation=flatpak_stage/'backup-source/system/var/lib/flatpak'
     native.run(['ostree','--repo='+str(installation/'repo'),'fsck'])
     restored_env=dict(os.environ,FLATPAK_SYSTEM_DIR=str(installation),FLATPAK_SYSTEM_CACHE_DIR='/run/flatpak-restore-cache')
-    for ref,expected_commit in (('org.enzimos.BackupProbe//test',app_commit),('org.enzimos.BackupRuntime//test',runtime_commit)):
+    for ref,expected_commit in (('dev.enzim.BackupProbe//test',app_commit),('dev.enzim.BackupRuntime//test',runtime_commit)):
         observed=subprocess.check_output(['flatpak','info','--system','--show-commit',ref],env=restored_env,text=True).strip();check(observed==expected_commit,'restored Flatpak deployment commit differs')
     check(native.output(['pacman','-Q'])==inventory and native.authority_identity()==authority,'application backup changed inventory/authority')
     return {'sqlite_online_backup_under_writer':True,'sqlite_transaction_consistent_after_restic_restore':True,

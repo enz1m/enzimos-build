@@ -30,7 +30,7 @@ def qualify(check,payload):
         raise AssertionError('batch negative control succeeded')
     try:
         config=backup.read_config();snapshot=max(backup.snapshots(config),key=lambda row:row['time'])['id']
-        path='/backup-source/home/enzimos-admin/.var/app/org.enzimos.Fixture/hidden-data'
+        path='/backup-source/home/enzimos-admin/.var/app/dev.enzim.Fixture/hidden-data'
         result=backup_selective.export('batch-export',snapshot,path)
         content=(CONTROL/'restore-exports/batch-export/content.bin').read_bytes()
         grant=backup_delivery.grant('batch-user-file','batch-export',1001)

@@ -77,7 +77,7 @@ def qualify(check, payload):
     try:allowed = authenticated('allow')
     except Exception:
         for args in (['journalctl', '-b', '--no-pager', '-n', '90', '-u', UNIT, '-u', 'polkit.service'],
-                     ['pkaction', '--action-id', 'org.enzimos.system.home-history-create', '--verbose']):
+                     ['pkaction', '--action-id', 'dev.enzim.system.home-history-create', '--verbose']):
             result = subprocess.run(args, capture_output=True, text=True, timeout=10)
             print('ENZIMOS_API_DIAGNOSTIC '+repr(args)+'\n'+result.stdout[-20000:]+result.stderr[-2000:], flush=True)
         raise

@@ -40,7 +40,7 @@ def qualify(check,payload):
     native.run(['mount','/backup-repository']);config=backup.read_config();schedule=pause_history(check)
     try:
         snapshot=max(backup.snapshots(config),key=lambda row:row['time'])['id']
-        backup_selective.export('api-private-export',snapshot,'/backup-source/home/enzimos-admin/.var/app/org.enzimos.Fixture/hidden-data')
+        backup_selective.export('api-private-export',snapshot,'/backup-source/home/enzimos-admin/.var/app/dev.enzim.Fixture/hidden-data')
         granted=d.grant('api-unused-grant','api-private-export',1001);grant_path=d.directory()/'api-unused-grant.json';grant_before=registry.decode(grant_path.read_bytes())
         c.NEXT.write_text('ENZIMOS-PUBLIC-LAB-LIFECYCLE-API-PASSWORD\n');c.NEXT.chmod(0o600)
         original=c.registry.save_document

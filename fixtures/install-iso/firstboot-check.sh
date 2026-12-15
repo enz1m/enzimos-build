@@ -130,7 +130,7 @@ fi
 developer() { runuser -u admin -- timeout 40 enzimos-developer "$@" 2>&1; }
 dcaps=$(developer capabilities | tr -d '\n'); dquery=$(developer query)
 printf 'ENZIMOS_FIRSTBOOT_DEVELOPER %s\n' "capabilities $dcaps" "query $dquery"
-check developer-activation '[[ $dcaps == *"\"bus\": \"org.enzimos.Developer1\""* ]]'
+check developer-activation '[[ $dcaps == *"\"bus\": \"dev.enzim.Developer1\""* ]]'
 check developer-untrusted-caller-refused '[[ $dquery == *"refused: not-authorized" ]]'
 if [[ $dcaps != *Developer1* ]]; then
     journalctl -b --no-pager -n 20 -u enzimos-developer | sed 's/^/ENZIMOS_FIRSTBOOT_DEVELOPER_LOG /'
@@ -152,7 +152,7 @@ check gamemode-ppd-owner 'pacman -Q gamemode >/dev/null && [[ -f /etc/polkit-1/r
 check gaming-deferral-passthrough '/usr/lib/enzimos/defer-while-gaming /usr/bin/true && grep -q defer-while-gaming /usr/lib/systemd/system/enzimos-scrub.service'
 qkk=$(pacman -Qkk enzui-mcp-center enzimos-terminal enzimos-store enzimos-app-permissions enzimos-background-apps enzimos-dev-monitor enzimos-xdg-desktop-portal-hyprland 2>&1); printf 'ENZIMOS_FIRSTBOOT_QKK %s\n' "$(grep -v ', 0 altered files\|database file for' <<<"$qkk" | head -20 | tr '\n' '|')"
 check os-package-files-intact '! grep -Eq "[1-9][0-9]* altered files|warning: [a-z0-9-]+: /" <<<"$qkk"'
-check lifecycle-caller-descriptor '[[ -f /usr/share/enzui/lifecycle-callers/org.enzimos.Background1.json && $(stat -c %U /usr/share/enzui/lifecycle-callers/org.enzimos.Background1.json) == root ]]'
+check lifecycle-caller-descriptor '[[ -f /usr/share/enzui/lifecycle-callers/dev.enzim.Background1.json && $(stat -c %U /usr/share/enzui/lifecycle-callers/dev.enzim.Background1.json) == root ]]'
 # The patched Hyprland portal replaces Arch's package: it owns Arch's paths, its binary is the
 # recorded patched build, its files are intact, and Arch's package is not installed beside it.
 portal=/usr/lib/xdg-desktop-portal-hyprland
@@ -168,9 +168,9 @@ q=dict(l.split() for l in subprocess.run(["pacman","-Q"],capture_output=True,tex
 bad=sorted(n for n,v in m["base_packages"].items() if q.get(n)!=v)
 print("ok" if not bad else "mismatch "+" ".join(bad[:8]))' 2>&1); printf 'ENZIMOS_FIRSTBOOT_DEVEXT %s\n' "${devext:0:300}"
 check developer-extension-matches-image '[[ $devext == ok ]]'
-check mount-service 'pacman -Q enzimos-mount enzimos-aft-mtp && ! pacman -Q gvfs gvfs-smb gvfs-mtp 2>/dev/null && [[ -f /usr/share/dbus-1/services/org.enzimos.Mount1.service && -f /usr/share/dbus-1/system-services/org.enzimos.MountSystem1.service && -L /usr/lib/systemd/user/enzui-session.target.wants/enzimos-mountd.service && -L /usr/lib/systemd/system/multi-user.target.wants/enzimos-mount-cleanup.service ]] && systemctl is-active --quiet enzimos-mount-cleanup.service && [[ $(systemctl show -p ActiveState --value enzimos-mount-boot.service) != failed ]] && pkaction --action-id org.enzimos.mount.user-mount >/dev/null && ! systemctl is-active --quiet enzimos-mount-system.service'
+check mount-service 'pacman -Q enzimos-mount enzimos-aft-mtp && ! pacman -Q gvfs gvfs-smb gvfs-mtp 2>/dev/null && [[ -f /usr/share/dbus-1/services/dev.enzim.Mount1.service && -f /usr/share/dbus-1/system-services/dev.enzim.MountSystem1.service && -L /usr/lib/systemd/user/enzui-session.target.wants/enzimos-mountd.service && -L /usr/lib/systemd/system/multi-user.target.wants/enzimos-mount-cleanup.service ]] && systemctl is-active --quiet enzimos-mount-cleanup.service && [[ $(systemctl show -p ActiveState --value enzimos-mount-boot.service) != failed ]] && pkaction --action-id dev.enzim.mount.user-mount >/dev/null && ! systemctl is-active --quiet enzimos-mount-system.service'
 check icon-theme-default 'pacman -Q enzimos-icon-theme && [[ -f /usr/share/icons/enzim/index.theme && -f /usr/share/icons/enzim/icon-theme.cache ]] && [[ $(GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface icon-theme) == "'"'enzim'"'" ]]'
-check dev-monitor-activatable 'pacman -Q enzimos-dev-monitor && [[ -f /usr/share/dbus-1/services/org.enzimos.DevMonitor1.service && -x /usr/bin/devmon ]] && [[ $(systemctl --global is-enabled enzimos-dev-monitor.service 2>/dev/null) != enabled ]]'
+check dev-monitor-activatable 'pacman -Q enzimos-dev-monitor && [[ -f /usr/share/dbus-1/services/dev.enzim.DevMonitor1.service && -x /usr/bin/devmon ]] && [[ $(systemctl --global is-enabled enzimos-dev-monitor.service 2>/dev/null) != enabled ]]'
 # Online fallback-root retirement on real btrfs: four fallback roots, auto keeps the two newest.
 P=/usr/lib/enzimos-native/enzimos-policy
 for i in 1 2 3 4; do printf 'ENZIMOS_FIRSTBOOT_RETIRE create %s\n' "$($P fallback create --id fbt$i 2>&1 | head -c 300)"; done

@@ -15,8 +15,8 @@ import dbus
 import dbus.bus
 import dbus.lowlevel
 
-BUS_NAME = 'org.enzimos.System1'
-PATH = '/org/enzimos/System1'
+BUS_NAME = 'dev.enzim.System1'
+PATH = '/dev/enzim/System1'
 REQUEST = {'schema': 1, 'operation': 'home-history-create', 'allow_interaction': False}
 
 

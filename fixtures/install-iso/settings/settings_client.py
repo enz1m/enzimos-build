@@ -12,7 +12,7 @@ import termios
 import threading
 import time
 import dbus
-NAME = 'org.enzimos.System1';PATH = '/org/enzimos/System1';PASSWORD = b'ENZIMOS-PUBLIC-TEST-ADMIN\n'
+NAME = 'dev.enzim.System1';PATH = '/dev/enzim/System1';PASSWORD = b'ENZIMOS-PUBLIC-TEST-ADMIN\n'
 
 
 def call(bus, member, body):

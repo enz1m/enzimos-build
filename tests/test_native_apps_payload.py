@@ -41,7 +41,7 @@ class NativePayload(unittest.TestCase):
         if component == 'dev-monitor':
             for label, path, mode in [('cli', 'usr/bin/devmon', 0o755),
                     ('systemd', 'usr/lib/systemd/user/enzimos-dev-monitor.service', 0o644),
-                    ('bus', 'usr/share/dbus-1/services/org.enzimos.DevMonitor1.service', 0o644)]:
+                    ('bus', 'usr/share/dbus-1/services/dev.enzim.DevMonitor1.service', 0o644)]:
                 if case == 'missing-monitor-'+label: continue
                 data = b'fixture activation component'
                 expected[path] = {'sha256':hashlib.sha256(data).hexdigest(), 'mode':mode}

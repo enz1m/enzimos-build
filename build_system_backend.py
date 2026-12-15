@@ -18,10 +18,10 @@ from signed_bootstrap import FREE_FLOOR, new_output
 
 PACKAGES = Path(__file__).resolve().parent.parent / "enzimos-packages"
 SOURCE = PACKAGES / "system-backend"
-FILES = {'org.enzimos.System1.conf': 'usr/share/dbus-1/system.d/org.enzimos.System1.conf',
-         'org.enzimos.System1.policy': 'usr/share/polkit-1/actions/org.enzimos.System1.policy',
+FILES = {'dev.enzim.System1.conf': 'usr/share/dbus-1/system.d/dev.enzim.System1.conf',
+         'dev.enzim.System1.policy': 'usr/share/polkit-1/actions/dev.enzim.System1.policy',
          'enzimos-system-backend.service': 'usr/lib/systemd/system/enzimos-system-backend.service',
-         'org.enzimos.System1.service': 'usr/share/dbus-1/system-services/org.enzimos.System1.service'}
+         'dev.enzim.System1.service': 'usr/share/dbus-1/system-services/dev.enzim.System1.service'}
 
 
 def paired_inputs(policy_report, runtime_summary, *, expected_elfs):

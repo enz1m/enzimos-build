@@ -13,7 +13,7 @@ import flatpak_capture
 
 def qualify(check):
     check(native.output(['pacman','-Q','enzimos-native-policy'])=='enzimos-native-policy 0.1.0-52','wrong Flatpak capture candidate')
-    native.run(['mount','/backup-repository']);reference='org.enzimos.BackupProbe//test'
+    native.run(['mount','/backup-repository']);reference='dev.enzim.BackupProbe//test'
     before=native.output(['flatpak','info','--system','--show-commit',reference]);authority=native.authority_identity();inventory=native.output(['pacman','-Q'])
     with flatpak_capture.system_capture():
         child=subprocess.Popen(['flatpak','uninstall','--system','--noninteractive',reference],stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)

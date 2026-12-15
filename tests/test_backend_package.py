@@ -15,7 +15,7 @@ from contract import Invalid
 class BackendPackageTests(unittest.TestCase):
     def test_package_is_separate_and_does_not_auto_enable(self):
         self.assertFalse(any(name.endswith('.py') for name in package.FILES))
-        activation = (package.SOURCE/'org.enzimos.System1.service').read_text()
+        activation = (package.SOURCE/'dev.enzim.System1.service').read_text()
         self.assertIn('SystemdService=enzimos-system-backend.service', activation);self.assertIn('Exec=/bin/false', activation)
         service = (package.SOURCE/'enzimos-system-backend.service').read_text()
         self.assertIn('ExecStart=/usr/lib/enzimos-backend/enzimos-system-backend', service);self.assertNotIn('[Install]', service)

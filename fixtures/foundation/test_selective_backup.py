@@ -23,8 +23,8 @@ def run_export(check):
     native.run(['mount','/backup-repository']);config=backup.read_config();rows=backup.snapshots(config)
     snapshot=next(row['id'] for row in rows if row['id'].startswith(Path('/var/lib/enzimos-control/backup-snapshot').read_text()))
     # Use the independently retained hidden-file fixture.
-    path='/backup-source/home/enzimos-admin/.var/app/org.enzimos.Fixture/hidden-data'
-    live=Path('/home/enzimos-admin/.var/app/org.enzimos.Fixture/hidden-data')
+    path='/backup-source/home/enzimos-admin/.var/app/dev.enzim.Fixture/hidden-data'
+    live=Path('/home/enzimos-admin/.var/app/dev.enzim.Fixture/hidden-data')
     check(live.read_bytes()==b'hidden-home-in-backup\n','hidden-file fixture changed')
     live.write_bytes(b'NEWER-LIVE-HIDDEN-DATA\n');current=live.read_bytes();inventory=native.output(['pacman','-Q']);authority=native.authority_identity()
     with native.operation_lock():

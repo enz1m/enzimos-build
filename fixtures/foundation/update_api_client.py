@@ -14,7 +14,7 @@ import time
 import dbus
 import dbus.bus
 import dbus.lowlevel
-NAME='org.enzimos.System1';PATH='/org/enzimos/System1'
+NAME='dev.enzim.System1';PATH='/dev/enzim/System1'
 
 
 def main(mode):

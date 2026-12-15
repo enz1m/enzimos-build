@@ -162,7 +162,7 @@ def stage(report_path, media, component):
     if component == 'dev-monitor':
         required = {'usr/bin/devmon': 0o755,
                     'usr/lib/systemd/user/enzimos-dev-monitor.service': 0o644,
-                    'usr/share/dbus-1/services/org.enzimos.DevMonitor1.service': 0o644}
+                    'usr/share/dbus-1/services/dev.enzim.DevMonitor1.service': 0o644}
         if report.get('api_version') != 2 or any(expected.get(path, {}).get('mode') != mode for path, mode in required.items()):
             raise ValueError('monitor API/CLI/activation inventory required')
     replaced = REPLACES.get(component)
