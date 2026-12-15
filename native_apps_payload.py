@@ -9,7 +9,7 @@ import shutil
 import tarfile
 
 COMPONENTS = {
-    'phone-link': ('enzimos-phone-link', 'PASS-phone-link-package-built', 'usr/libexec/enzimos-phone-link/enzremote-signaling'),
+    'phone-link': ('enzimos-phone-link', 'PASS-phone-link-package-built', 'usr/libexec/enzimos-phone-link/phone-link-signaling'),
     'mount': ('enzimos-mount', 'PASS-mount-package-built', 'usr/lib/enzimos-mount/enzimos-mountd'),
     'aft-mtp': ('enzimos-aft-mtp', 'PASS-aft-mtp-package-built', 'usr/bin/aft-mtp-mount'),
     'archive-keyring': ('enzimos-archive-keyring', 'PASS-archive-keyring-package-built',
