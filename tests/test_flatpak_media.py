@@ -65,14 +65,14 @@ class FlatpakMediaTests(unittest.TestCase):
         self.assertIn('app/dev.enzim.Browser/x86_64/stable', installs)
     def test_each_remote_gets_its_own_directory_and_declaration(self):
         flathub = source(self.root, 'fh', 'flathub.flatpakrepo', [FLATHUB_APP])
-        ours = source(self.root, 'ez', 'enzimos.flatpakrepo', [BROWSER],
+        ours = source(self.root, 'ez', 'enzim.flatpakrepo', [BROWSER],
                       'PASS-enzimos-flatpaks-prepared')
         media = self.root / 'media'
         media.mkdir()
         declared = build_install_iso.stage_flatpaks(media, flathub, ours)
         self.assertEqual(declared, ([FLATHUB_APP], {'enzimos_flatpaks': [BROWSER]}))
         for name in ('flatpak/repo/config', 'flatpak/flathub.flatpakrepo',
-                     'flatpak-enzimos/repo/config', 'flatpak-enzimos/enzimos.flatpakrepo',
+                     'flatpak-enzimos/repo/config', 'flatpak-enzimos/enzim.flatpakrepo',
                      'flatpak-enzimos/apps.txt'):
             self.assertTrue((media / name).is_file(), name)
         self.assertEqual(build_install_iso.stage_flatpaks(self.root / 'empty'), ([], {}))
@@ -100,7 +100,7 @@ class FlatpakMediaTests(unittest.TestCase):
             ('duplicates', [BROWSER, BROWSER], 'PASS-enzimos-flatpaks-prepared', flathub),
         ):
             with self.subTest(name=name):
-                ours = source(self.root, name, 'enzimos.flatpakrepo', apps, status)
+                ours = source(self.root, name, 'enzim.flatpakrepo', apps, status)
                 media = self.root / ('media-' + name)
                 media.mkdir()
                 with self.assertRaises(Invalid):
@@ -110,7 +110,7 @@ class FlatpakMediaTests(unittest.TestCase):
     def test_legacy_zen_export_supplies_runtimes_without_selecting_zen(self):
         zen = 'app.zen_browser.zen'
         flathub = source(self.root, 'fh', 'flathub.flatpakrepo', [zen])
-        ours = source(self.root, 'ez', 'enzimos.flatpakrepo', [BROWSER],
+        ours = source(self.root, 'ez', 'enzim.flatpakrepo', [BROWSER],
                       'PASS-enzimos-flatpaks-prepared')
         media = self.root / 'media'
         media.mkdir()
@@ -130,7 +130,7 @@ class FlatpakMediaTests(unittest.TestCase):
     def test_official_media_requires_the_signed_fleet_and_current_installer(self):
         apps = Path(build_install_iso.__file__).with_name('default-flatpaks.txt').read_text().splitlines()
         flathub = source(self.root, 'fh', 'flathub.flatpakrepo', [])
-        ours = source(self.root, 'ez', 'enzimos.flatpakrepo', apps)
+        ours = source(self.root, 'ez', 'enzim.flatpakrepo', apps)
         commit = 'a' * 64
         (ours/'build.json').write_text(json.dumps({
             'status': 'PASS-enzimos-flatpaks-prepared',
@@ -150,7 +150,7 @@ class FlatpakMediaTests(unittest.TestCase):
                 ref = directory/'usb/.ostree/repo/refs/mirrors'/collection/name
                 ref.parent.mkdir(parents=True, exist_ok=True)
                 ref.write_text(commit + '\n')
-        expected = build_install_iso.digest(ours/'enzimos.flatpakrepo')
+        expected = build_install_iso.digest(ours/'enzim.flatpakrepo')
         with patch.object(build_install_iso, 'ENZIMOS_DESCRIPTOR_SHA256', expected):
             with self.assertRaisesRegex(Invalid, '0.2.0-4'):
                 build_install_iso.stage_flatpaks(self.root/'old', flathub, ours)
@@ -197,7 +197,7 @@ class FlatpakMediaTests(unittest.TestCase):
             ('wrong-collection', [platform, gl, gl + '-extra', va], 'dev.enzim.Apps', False),
         ):
             with self.subTest(name=name):
-                ours = source(self.root, name, 'enzimos.flatpakrepo', [BROWSER],
+                ours = source(self.root, name, 'enzim.flatpakrepo', [BROWSER],
                               'PASS-enzimos-flatpaks-prepared')
                 for value in refs:
                     ref(ours, value, collection if value != platform else 'org.flathub.Stable')

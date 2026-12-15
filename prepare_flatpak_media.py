@@ -17,7 +17,7 @@ from build_install_iso import (
 )
 
 HERE = Path(__file__).resolve().parent
-ENZIMOS_DESCRIPTOR = 'https://flatpak.enzim.dev/enzimos.flatpakrepo'
+ENZIMOS_DESCRIPTOR = 'https://flatpak.enzim.dev/enzim.flatpakrepo'
 
 
 def run(env, *args, capture=False):
@@ -53,12 +53,12 @@ def prepare(output, flathub_descriptor, sideloads):
         with urlopen(ENZIMOS_DESCRIPTOR, timeout=20) as response:
             descriptor = response.read(128 * 1024)
         if hashlib.sha256(descriptor).hexdigest() != ENZIMOS_DESCRIPTOR_SHA256:
-            raise ValueError('The public enzimOS Flatpak descriptor has changed')
-        (enzimos / 'enzimos.flatpakrepo').write_bytes(descriptor)
+            raise ValueError('The public enzim Apps Flatpak descriptor has changed')
+        (enzimos / 'enzim.flatpakrepo').write_bytes(descriptor)
 
         for directory, name, collection in (
             (flathub, 'flathub', 'org.flathub.Stable'),
-            (enzimos, 'enzimos', 'dev.enzim.Apps'),
+            (enzimos, 'enzim', 'dev.enzim.Apps'),
         ):
             run(env, 'remote-add', '--user', '--from', '--no-follow_redirect',
                 '--no-authenticator-install', name, directory / f'{name}.flatpakrepo')
@@ -68,7 +68,7 @@ def prepare(output, flathub_descriptor, sideloads):
         install = ['install', '--user', '--noninteractive', '--arch=x86_64', '--no-related', *cached]
         fleet, runtimes, graphics = offline_refs(apps)
         run(env, *install, 'flathub', *runtimes)
-        run(env, *install, 'enzimos', *fleet)
+        run(env, *install, 'enzim', *fleet)
 
         for directory, selection in (
             (enzimos, [*fleet, *runtimes]),

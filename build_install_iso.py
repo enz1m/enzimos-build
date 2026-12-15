@@ -32,7 +32,7 @@ RUNTIME_REPOS = Path(__file__).resolve().parent.parent
 INSTALLER = RUNTIME_REPOS/'enzimos-installer/live'
 VOLUME = 'ENZIMOS_INSTALL'
 OFFICIAL_FLATPAK_MEDIA = 'PASS-official-flatpak-media'
-ENZIMOS_DESCRIPTOR_SHA256 = '45d6ca0d7eaef454a15d16c3104bac0973b4c4502eed664e4898f965ed488117'
+ENZIMOS_DESCRIPTOR_SHA256 = '17540b0694cfb206e6b4858788bdced3fbac5062a335aba9fef6f7e0eee902bd'
 # Bound assembly even when the offline cohort includes models and recovery images.
 MAX_ISO = 12*1024**3
 LIVE_FIREWALL_POLICY = 'etc/firewalld/policies/enzInstallerHelp.xml'
@@ -484,7 +484,7 @@ def verify_official_flatpak_media(source, receipt, selected, flathub_apps, insta
         raise Invalid('official Flatpak media must carry the default fleet and Flathub runtimes only')
     if installer_version < (0, 2, 0, 4):
         raise Invalid('official Flatpak media require installer 0.2.0-4 or newer')
-    if digest(source/'enzimos.flatpakrepo') != ENZIMOS_DESCRIPTOR_SHA256:
+    if digest(source/'enzim.flatpakrepo') != ENZIMOS_DESCRIPTOR_SHA256:
         raise Invalid('official Flatpak media has a different repository descriptor')
     repo = source/'usb/.ostree/repo/refs/mirrors/dev.enzim.Apps'
     commits = receipt.get('commits', {})
@@ -532,7 +532,7 @@ def stage_flatpaks(media, flatpak=None, enzimos_flatpak=None, *, installer_versi
             require_runtime_graphics(source/'usb/.ostree/repo')
     for source, directory, descriptor, selected in (
         (flatpak, 'flatpak', 'flathub.flatpakrepo', flatpaks),
-        (enzimos_flatpak, 'flatpak-enzimos', 'enzimos.flatpakrepo', extra.get('enzimos_flatpaks', [])),
+        (enzimos_flatpak, 'flatpak-enzimos', 'enzim.flatpakrepo', extra.get('enzimos_flatpaks', [])),
     ):
         if source is None:
             continue
