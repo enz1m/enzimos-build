@@ -20,7 +20,7 @@ class NativeAgentMetadataTests(unittest.TestCase):
         self.binaries = self.root / 'bins'
         self.binaries.mkdir()
         self.destination = self.root / 'stage'
-        (self.destination / 'usr/lib/enzui/apps').mkdir(parents=True)
+        (self.destination / 'usr/lib/enzimos-desktop/apps').mkdir(parents=True)
         self.app = 'enzim-files'
         self.app_id = 'dev.enzim.Files'
         self.unit = 'enzui-agent-' + self.app_id + '.service'
@@ -43,8 +43,8 @@ class NativeAgentMetadataTests(unittest.TestCase):
         binary = b'\x7fELFqualified-fixture-binary'
         (self.binaries / self.app).write_bytes(binary)
         (self.binaries / self.app).chmod(0o755)
-        (self.destination / 'usr/lib/enzui/apps' / self.app).write_bytes(binary)
-        (self.destination / 'usr/lib/enzui/apps' / self.app).chmod(0o755)
+        (self.destination / 'usr/lib/enzimos-desktop/apps' / self.app).write_bytes(binary)
+        (self.destination / 'usr/lib/enzimos-desktop/apps' / self.app).chmod(0o755)
         self.receipt = {'schema': 1, 'source': {'revision': self.revision, 'dirty': False},
                         'framework': {'dirty': False}, 'features': ['center'],
                         'files': {self.app: hashlib.sha256(binary).hexdigest()}}
@@ -75,7 +75,7 @@ class NativeAgentMetadataTests(unittest.TestCase):
         self.assertEqual(len(result['files']), 4)
         self.assertEqual(result['revision'], self.revision)
         self.assertEqual((self.destination / 'usr/bin/enzim-files').readlink(),
-                         Path('/usr/lib/enzui/apps/enzim-files'))
+                         Path('/usr/lib/enzimos-desktop/apps/enzim-files'))
         self.assertFalse((self.destination / 'usr/lib/systemd/user/default.target.wants').exists())
         with self.assertRaisesRegex(ValueError, 'already exists'):
             self.install()
@@ -104,7 +104,7 @@ class NativeAgentMetadataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'differs from receipt'):
             self.install()
         retained.write_bytes(b'\x7fELFqualified-fixture-binary')
-        (self.destination / 'usr/lib/enzui/apps' / self.app).write_bytes(b'other')
+        (self.destination / 'usr/lib/enzimos-desktop/apps' / self.app).write_bytes(b'other')
         with self.assertRaisesRegex(ValueError, 'staged native app binary'):
             self.install()
 

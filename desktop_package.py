@@ -13,9 +13,9 @@ NAME = 'enzimos-desktop-runtime'
 MEDIA_FILE = 'desktop-runtime.pkg.tar.zst'
 REQUIRED = (
     'usr/bin/enzimos-session',
-    'usr/lib/enzui/compositor/hyprland-current-build/enzimos-hyprland',
-    'usr/lib/enzui/compositor/shell-plugins/enzui-pointer-events.so',
-    'usr/lib/enzui/bin/enzimos-settings',
+    'usr/lib/enzimos-desktop/compositor/hyprland-current-build/enzimos-hyprland',
+    'usr/lib/enzimos-desktop/compositor/shell-plugins/enzui-pointer-events.so',
+    'usr/lib/enzimos-desktop/bin/enzimos-settings',
 )
 
 

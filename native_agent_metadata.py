@@ -91,7 +91,7 @@ def plan(source, binaries, destination, app):
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     if digest != receipt['files'].get(app):
         raise ValueError('native app binary differs from receipt')
-    installed = destination / 'usr/lib/enzui/apps' / app
+    installed = destination / 'usr/lib/enzimos-desktop/apps' / app
     if installed.is_symlink() or not installed.is_file() or not installed.stat().st_mode & 0o111:
         raise ValueError('stage the native app binary before its activation metadata')
     with installed.open('rb') as stream:
@@ -141,7 +141,7 @@ def plan(source, binaries, destination, app):
         'usr/share/dbus-1/services/' + app_id + '.service': dbus_data,
     }
     alias = destination / executable.lstrip('/')
-    target = '/usr/lib/enzui/apps/' + app
+    target = '/usr/lib/enzimos-desktop/apps/' + app
     if alias.exists() or alias.is_symlink():
         raise ValueError('native executable alias already exists')
     for relative in [*files, executable.lstrip('/')]:

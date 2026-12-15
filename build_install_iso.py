@@ -86,7 +86,7 @@ LIVE_SETUP = r"""
 set -euo pipefail
 cd /work
 while read -r source dest; do install -D -m "$( [[ $source == *.sh ]] && echo 0755 || echo 0644 )" "/installer/$source" "root/$dest"; done < live-files.txt
-compositor=usr/lib/enzui/compositor/hyprland-current-build
+compositor=usr/lib/enzimos-desktop/compositor/hyprland-current-build
 compositor_bin=$compositor/enzimos-hyprland
 compositor_ctl=$compositor/hyprctl/enzimos-hyprctl
 if [[ ! -x root/$compositor_bin && ! -x root/$compositor_ctl ]]; then
@@ -326,16 +326,16 @@ def xorriso(stage, out, *, expose_efi_tree=False):
             *hidden, '-o', '/output/enzimos.iso', '/source']
 
 
-XWAYLAND_BINARY = 'usr/lib/enzui/compositor/hyprland-current-build/Xwayland'
+XWAYLAND_BINARY = 'usr/lib/enzimos-desktop/compositor/hyprland-current-build/Xwayland'
 XWAYLAND_COPYING = 'usr/share/licenses/enzui-desktop/Xwayland-COPYING'
 XWAYLAND_RUNTIME = {'xorg-xwayland', 'xorg-xkbcomp', 'xkeyboard-config', 'libbsd', 'libmd'}
 
 
 def check_desktop_xwayland(desktop, packages):
     desktop = Path(desktop).resolve(strict=True)
-    lock = desktop / 'usr/share/enzui/sources.lock.json'
+    lock = desktop / 'usr/share/enzimos-desktop/sources.lock.json'
     pin = load(lock).get('xwayland') if lock.is_file() else None
-    manifest_path = desktop / 'usr/share/enzui/manifest.json'
+    manifest_path = desktop / 'usr/share/enzimos-desktop/manifest.json'
     manifest = load(manifest_path) if manifest_path.is_file() else {}
     receipt = manifest.get('compositor', {}).get('xwayland')
     if pin is None and receipt is None and not (desktop / XWAYLAND_BINARY).exists():
@@ -362,7 +362,7 @@ def desktop_archive(stage, media, owned=frozenset()):
     exclude = media/'desktop-preview.exclude'
     exclude.write_text(''.join('./'+rel+'\n' for rel in sorted(owned)))
     (media/'desktop-preview.json').write_text(json.dumps({'schema': 1, 'preview_snapshot': True, 'release_authorized': False,
-        'source_revision': (stage/'usr/share/enzui/SOURCE-REVISION').read_text().strip(), 'files': files}, indent=2)+'\n')
+        'source_revision': (stage/'usr/share/enzimos-desktop/SOURCE-REVISION').read_text().strip(), 'files': files}, indent=2)+'\n')
     subprocess.run(['tar', '--sort=name', '--owner=0', '--group=0', '--numeric-owner', '--mtime=@1789344000', '--exclude-from', str(exclude), '-C', str(stage), '-I', 'zstd -T2 -10', '-cf', str(media/'desktop-preview.tar.zst'), '.'], check=True, timeout=900)
     exclude.unlink()
     return len(files)
@@ -381,7 +381,7 @@ GAMING_STAGE_FILES = ('usr/lib/modules-load.d/30-enzimos-controller.conf',
 
 
 def check_desktop_integration_packages(desktop, names, *, optional=()):
-    if (Path(desktop) / 'usr/lib/enzui/bin/enzimos-password-hash').is_file():
+    if (Path(desktop) / 'usr/lib/enzimos-desktop/bin/enzimos-password-hash').is_file():
         missing = LOGIN_PERSONALIZATION - set(names)
         if missing:
             raise Invalid('login personalization providers missing: ' + ', '.join(sorted(missing)))
@@ -633,7 +633,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             desktop = out/'desktop-runtime'
             desktop_package_receipt, desktop_package_files = managed_desktop.unpack(desktop_package, desktop)
         if not desktop:raise Invalid('the live installer system needs the desktop stage (graphical installer)')
-        if (Path(desktop)/'usr/lib/enzui/bin/enzimos-keyring-prompt').is_file() and not keyring_build:
+        if (Path(desktop)/'usr/lib/enzimos-desktop/bin/enzimos-keyring-prompt').is_file() and not keyring_build:
             raise Invalid('oo7 keyring package required for this desktop')
         if terminal_build:
             from terminal_payload import overlay

@@ -39,7 +39,7 @@ def alive(name, account):
 
 # A private test overlay must preserve installed root ownership rather than
 # copying the host builder UID into system directories or authentication files.
-for path in ['/etc/sudoers.d', '/etc/pam.d/greetd', '/usr/lib/enzui/enzui-greeter-session',
+for path in ['/etc/sudoers.d', '/etc/pam.d/greetd', '/usr/lib/enzimos-desktop/enzimos-greeter-session',
              '/usr/share/dbus-1/interfaces/com.endlessm.ParentalControls.AppFilter.xml']:
     assert Path(path).stat().st_uid == 0, path
 extension = Path('/usr/share/accountsservice/interfaces/com.endlessm.ParentalControls.AppFilter.xml')
@@ -51,8 +51,8 @@ providers = ['oo7-enzimos', 'libsecret', 'libmalcontent', 'noto-fonts-cjk', 'fci
              'gst-plugin-pipewire', 'gst-libav', 'colord', 'enzimos-activity-service', 'enzimos-updates']
 command(['pacman', '-Q', *providers])
 assert json.loads(command(['/usr/lib/enzimos-native/enzimos-policy', 'desktop', 'setup', '--root', '/']))['changed'] == []
-for service in ['greetd', 'enzui-lock', 'passwd']:
-    assert Path('/etc/pam.d', service).read_text().count('pam_oo7.so') == (3 if service == 'greetd' else 2 if service == 'enzui-lock' else 1)
+for service in ['greetd', 'enzimos-lock', 'passwd']:
+    assert Path('/etc/pam.d', service).read_text().count('pam_oo7.so') == (3 if service == 'greetd' else 2 if service == 'enzimos-lock' else 1)
 assert 'Hidden=true' in Path('/etc/xdg/autostart/org.fcitx.Fcitx5.desktop').read_text()
 for entry in ['fcitx5-configtool.desktop', 'qv4l2.desktop', 'qvidcap.desktop']:
     assert 'NoDisplay=true' in Path('/usr/share/applications', entry).read_text()
@@ -185,7 +185,7 @@ print('ENZIMOS_PARITY_UDISKS_PASS', flush=True)
 instances = list(Path('/run/user/1000/hypr').glob('*'))
 assert len(instances) == 1
 signature = instances[0].name
-control = Path('/usr/lib/enzui/compositor/hyprland-current-build/hyprctl/enzimos-hyprctl')
+control = Path('/usr/lib/enzimos-desktop/compositor/hyprland-current-build/hyprctl/enzimos-hyprctl')
 if not control.is_file():
     control = Path('/usr/bin/enzimos-hyprctl')
 def dispatch(expression):

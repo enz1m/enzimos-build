@@ -2,7 +2,7 @@
 """Real greetd login, installed compositor/plugin and polkit agent qualification."""
 import hashlib,json,os,subprocess,time,pwd
 from pathlib import Path
-ROOT=Path('/usr/share/enzui')
+ROOT=Path('/usr/share/enzimos-desktop')
 report=json.loads((ROOT/'manifest.json').read_text())
 adapters=json.loads((ROOT/'os-integration.json').read_text())['adapter_hashes']
 for row in report['files']:
@@ -49,7 +49,7 @@ def ctl(*args):
 assert ctl('--batch','repl return hl.plugin and hl.plugin.enzui_sidebar_scene ~= nil or false').strip()=='true'
 time.sleep(8)
 assert 'Authentication' not in ctl('-j','clients')
-status='/home/admin/.local/state/enzui/auth-fixture-status'
+status='/home/admin/.local/state/enzimos/auth-fixture-status'
 command=f"pkexec /usr/bin/true; printf '%s\\n' \"$?\" > {status}"
 ctl('dispatch','hl.dsp.exec_cmd('+json.dumps(command)+')')
 wait('polkit dialog missing',lambda:'dev.enzim.Authentication' in ctl('-j','clients'))

@@ -47,13 +47,13 @@ class RuntimePayloadTests(unittest.TestCase):
             native = desktop/'usr/lib/installer/bin-0'
             native.parent.mkdir(parents=True);native.write_bytes(b'old helper')
             resource = desktop/'usr/lib/installer/launch.sh';resource.write_bytes(b'old wrapper')
-            ui = desktop/'usr/share/enzui/SOURCE-REVISION'
+            ui = desktop/'usr/share/enzimos-desktop/SOURCE-REVISION'
             ui.parent.mkdir(parents=True);ui.write_text('current desktop\n')
             desktop_archive(desktop, args[1], owned_paths(args[2]))
             with tarfile.open(args[1]/'desktop-preview.tar.zst', 'r:zst') as archive:
                 files = {str(Path(member.name)): archive.extractfile(member).read()
                          for member in archive if member.isfile()}
-            self.assertEqual(files, {'usr/share/enzui/SOURCE-REVISION': b'current desktop\n'})
+            self.assertEqual(files, {'usr/share/enzimos-desktop/SOURCE-REVISION': b'current desktop\n'})
     def test_only_links_to_shipped_units_are_accepted(self):
         def link(name, target):
             info = tarfile.TarInfo(name);info.type = tarfile.SYMTYPE;info.linkname = target

@@ -8,9 +8,9 @@ wait_for() {
     printf 'ENZIMOS_DESKTOP_TIMEOUT alongside-login\n'
     return 1
 }
-wait_for pgrep -u greeter -f /usr/share/enzui/bin/enzimos-greeter
+wait_for pgrep -u greeter -f /usr/share/enzimos-desktop/bin/enzimos-greeter
 printf 'ENZIMOS_DESKTOP_GREETER_UP\n'
-wait_for pgrep -u admin -f /usr/share/enzui/bin/enzimos-shell
+wait_for pgrep -u admin -f /usr/share/enzimos-desktop/bin/enzimos-shell
 printf 'ENZIMOS_DESKTOP_SESSION_UP\n'
 sleep 45
 printf 'ENZIMOS_ALONGSIDE_DESKTOP_PASS\n'

@@ -2,7 +2,7 @@
 """Real greetd login, installed compositor/plugin and polkit agent qualification."""
 import hashlib,json,os,subprocess,time
 from pathlib import Path
-ROOT=Path('/usr/share/enzui')
+ROOT=Path('/usr/share/enzimos-desktop')
 report=json.loads((ROOT/'desktop-snapshot.json').read_text())
 for name,identity in report['binaries'].items():
     assert hashlib.sha256((ROOT/'bin'/name).read_bytes()).hexdigest()==identity
@@ -27,7 +27,7 @@ wait('wallpaper missing',lambda:alive('enzimos-wallpaper','admin'))
 instances=list(Path('/run/user/1000/hypr').glob('*'))
 assert len(instances)==1
 instance=instances[0].name
-control=Path('/usr/lib/enzui/compositor/hyprland-current-build/hyprctl/enzimos-hyprctl')
+control=Path('/usr/lib/enzimos-desktop/compositor/hyprland-current-build/hyprctl/enzimos-hyprctl')
 if not control.is_file():
     control=Path('/usr/bin/enzimos-hyprctl')
 def ctl(*args):
@@ -36,7 +36,7 @@ assert report['pointer_plugin_functional_in_installed_session'] is False
 assert ctl('--batch','repl return hl.plugin and hl.plugin.enzui_sidebar_scene ~= nil or false').strip()=='false'
 time.sleep(8)
 assert 'Authentication' not in ctl('-j','clients')
-status='/home/admin/.local/state/enzui/auth-fixture-status'
+status='/home/admin/.local/state/enzimos/auth-fixture-status'
 command=f"pkexec /usr/bin/true; printf '%s\\n' \"$?\" > {status}"
 ctl('dispatch','hl.dsp.exec_cmd('+json.dumps(command)+')')
 wait('polkit dialog missing',lambda:'dev.enzim.Authentication' in ctl('-j','clients'))

@@ -10,7 +10,7 @@ if (( status != 0 )); then
     for (( n=0; n<900; n++ )); do [[ -f /home/admin/parity-diagnostic-done ]] && break; sleep 1; done
 fi
 (( status == 0 )) || printf '\nENZIMOS_DESKTOP_PARITY_FAILURE status=%s\n' "$status"
-for file in /home/admin/.local/state/enzui/{shell,desktop-start}.log; do
+for file in /home/admin/.local/state/enzimos/{shell,desktop-start}.log; do
     [[ -f $file ]] && tail -30 "$file" | sed "s|^|ENZIMOS_PARITY_SESSION_LOG |"
 done
 systemctl --no-block poweroff

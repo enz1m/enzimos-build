@@ -235,23 +235,23 @@ class NativePayload(unittest.TestCase):
                 data = json.loads(report.read_text()); data['revision'] = 'a' * 40
                 report.write_text(json.dumps(data))
                 desktop = root/'desktop'
-                (desktop/'usr/share/enzui').mkdir(parents=True)
-                (desktop/'usr/share/enzui/manifest.json').write_text('producer provenance')
+                (desktop/'usr/share/enzimos-desktop').mkdir(parents=True)
+                (desktop/'usr/share/enzimos-desktop/manifest.json').write_text('producer provenance')
                 (desktop/'usr/lib').mkdir()
                 if escape:
                     outside = root/'outside'; outside.mkdir()
-                    (desktop/'usr/lib/enzui').symlink_to(outside, target_is_directory=True)
+                    (desktop/'usr/lib/enzimos-desktop').symlink_to(outside, target_is_directory=True)
                     with self.assertRaisesRegex(ValueError, 'escapes desktop'):
                         overlay(report, desktop, root/'result')
                     self.assertEqual(list(outside.iterdir()), [])
                 else:
-                    binary = desktop/'usr/lib/enzui/apps/enzim-terminal'
+                    binary = desktop/'usr/lib/enzimos-desktop/apps/enzim-terminal'
                     binary.parent.mkdir(parents=True); binary.write_bytes(b'old Terminal')
                     result = overlay(report, desktop, root/'result')
                     self.assertEqual(binary.read_bytes(), b'old Terminal')
                     self.assertEqual((result/binary.relative_to(desktop)).read_bytes(), b'fixture native executable')
-                    self.assertEqual((result/'usr/share/enzui/manifest.json').read_text(), 'producer provenance')
-                    binding = json.loads((result/'usr/share/enzui/terminal-ownership.json').read_text())
+                    self.assertEqual((result/'usr/share/enzimos-desktop/manifest.json').read_text(), 'producer provenance')
+                    binding = json.loads((result/'usr/share/enzimos-desktop/terminal-ownership.json').read_text())
                     self.assertEqual(binding['revision'], 'a' * 40)
 
 

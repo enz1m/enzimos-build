@@ -37,5 +37,5 @@ def overlay(report_path, desktop, output):
     binding = {'schema': 1, 'component': 'terminal', 'repository': 'enzim-terminal',
                'revision': report['revision'], 'package': receipt,
                'producer_manifest_preserved': True, 'release_authorized': False}
-    (output/'usr/share/enzui/terminal-ownership.json').write_text(json.dumps(binding, indent=2)+'\n')
+    (output/'usr/share/enzimos-desktop/terminal-ownership.json').write_text(json.dumps(binding, indent=2)+'\n')
     return output
