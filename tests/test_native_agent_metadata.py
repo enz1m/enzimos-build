@@ -21,7 +21,7 @@ class NativeAgentMetadataTests(unittest.TestCase):
         self.binaries.mkdir()
         self.destination = self.root / 'stage'
         (self.destination / 'usr/lib/enzui/apps').mkdir(parents=True)
-        self.app = 'files-app'
+        self.app = 'enzim-files'
         self.app_id = 'dev.enzim.Files'
         self.unit = 'enzui-agent-' + self.app_id + '.service'
         self.metadata = self.source / self.app / 'packaging/agent'
@@ -30,11 +30,11 @@ class NativeAgentMetadataTests(unittest.TestCase):
                    'activation_unit': self.unit}
         self.write(self.app_id + '.json', json.dumps(catalog))
         self.write(self.app_id + '.background.json', json.dumps({'schema': 1,
-                   'app_id': self.app_id, 'unit': self.unit, 'executable': '/usr/bin/files-app'}))
+                   'app_id': self.app_id, 'unit': self.unit, 'executable': '/usr/bin/enzim-files'}))
         self.write(self.unit, '[Unit]\nDescription=Files\n[Service]\n'
-                   'ExecStart=/usr/bin/files-app --agent-background\nRestart=no\n')
+                   'ExecStart=/usr/bin/enzim-files --agent-background\nRestart=no\n')
         self.write('dbus/' + self.app_id + '.service', '[D-BUS Service]\n'
-                   'Name=' + self.app_id + '\nExec=/usr/bin/files-app --agent-background\n'
+                   'Name=' + self.app_id + '\nExec=/usr/bin/enzim-files --agent-background\n'
                    'SystemdService=' + self.unit + '\n')
         self.git('init', '-q')
         self.git('config', 'user.name', 'fixture')
@@ -74,8 +74,8 @@ class NativeAgentMetadataTests(unittest.TestCase):
         self.assertFalse(result['service_enabled'])
         self.assertEqual(len(result['files']), 4)
         self.assertEqual(result['revision'], self.revision)
-        self.assertEqual((self.destination / 'usr/bin/files-app').readlink(),
-                         Path('/usr/lib/enzui/apps/files-app'))
+        self.assertEqual((self.destination / 'usr/bin/enzim-files').readlink(),
+                         Path('/usr/lib/enzui/apps/enzim-files'))
         self.assertFalse((self.destination / 'usr/lib/systemd/user/default.target.wants').exists())
         with self.assertRaisesRegex(ValueError, 'already exists'):
             self.install()
@@ -84,7 +84,7 @@ class NativeAgentMetadataTests(unittest.TestCase):
         self.write(self.unit, '[Unit]\nDescription=Hostile\n[Service]\nExecStart=/bin/sh -c evil\n')
         self.install()
         data = (self.destination / 'usr/lib/systemd/user' / self.unit).read_text()
-        self.assertIn('ExecStart=/usr/bin/files-app --agent-background', data)
+        self.assertIn('ExecStart=/usr/bin/enzim-files --agent-background', data)
         self.assertNotIn('evil', data)
 
     def test_wrong_source_revision_or_unqualified_build_is_refused_before_writes(self):
@@ -111,7 +111,7 @@ class NativeAgentMetadataTests(unittest.TestCase):
     def test_committed_dbus_command_or_service_mismatch_is_refused(self):
         for text in ('Exec=/bin/sh -c evil', 'SystemdService=unrelated.service'):
             self.write('dbus/' + self.app_id + '.service', '[D-BUS Service]\n'
-                       'Name=' + self.app_id + '\nExec=/usr/bin/files-app --agent-background\n'
+                       'Name=' + self.app_id + '\nExec=/usr/bin/enzim-files --agent-background\n'
                        'SystemdService=' + self.unit + '\n' + text + '\n')
             self.commit()
             self.receipt['source']['revision'] = self.revision
@@ -156,7 +156,7 @@ class NativeAgentMetadataTests(unittest.TestCase):
         emitted = value['files']['usr/lib/systemd/user/' + self.unit]
         self.assertIn(b'Environment=ENZUI_APP_CREDENTIAL=%S/private', emitted)
         self.assertIn(b'Environment=ENZUI_CENTER_SOCKET=%t/center.sock', emitted)
-        self.write(self.unit, unit_data + 'ExecStart=/usr/bin/files-app --agent-background\n')
+        self.write(self.unit, unit_data + 'ExecStart=/usr/bin/enzim-files --agent-background\n')
         self.commit()
         self.receipt['source']['revision'] = self.revision
         self.save_receipt()

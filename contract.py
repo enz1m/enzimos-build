@@ -112,10 +112,10 @@ LEGACY_PRODUCT_FIELDS = {
                    'secrets_scanning_plugin_investigation': 'deferred'},
     'decision_register': {'last_product_decision': 'D-110', 'authority': 'coordination/docs/DECISIONS.md'}
 }
-APP_SOURCES = {'calendar': 'calendar-app', 'files': 'files-app', 'mail': 'mail-app',
-               'music': 'music-app', 'reader': 'reader-app', 'remote': 'remote-app',
-               'store': 'store-app', 'task-manager': 'task-manager-app',
-               'terminal': 'terminal-emulator', 'text': 'text-app'}
+APP_SOURCES = {'calendar': 'enzim-calendar', 'files': 'enzim-files', 'mail': 'enzim-mail',
+               'music': 'enzim-music', 'reader': 'enzim-reader', 'remote': 'enzim-remote',
+               'store': 'enzim-store', 'task-manager': 'enzim-task-manager',
+               'terminal': 'enzim-terminal', 'text': 'enzim-text'}
 BASE_ROLES = {'native-base', 'native-shell-login', 'native-settings-repair', 'linux', 'linux-lts',
               'nvidia', 'graphics-multilib', 'uefi-boot', 'bios-boot', 'independent-recovery', 'flatpak-runtime', 'offline-voice-typing'}
 GATES = [

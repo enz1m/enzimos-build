@@ -17,12 +17,12 @@ COMPONENTS = {
     'keyring': ('enzimos-keyring', 'PASS-keyring-package-built', 'usr/bin/oo7-daemon'),
     'greetd': ('enzimos-greetd', 'PASS-greetd-package-built', 'usr/bin/greetd'),
     'dev-monitor': ('enzimos-dev-monitor', 'PASS-dev-monitor-package-built', 'usr/lib/enzimos/enzimos-dev-monitor'),
-    'terminal': ('enzimos-terminal', 'PASS-terminal-package-built', 'usr/lib/enzui/apps/terminal-emulator'),
+    'terminal': ('enzim-terminal', 'PASS-terminal-package-built', 'usr/lib/enzui/apps/enzim-terminal'),
     'background-apps': ('enzimos-background-apps', 'PASS-background-apps-package-built', 'usr/bin/enzimos-background'),
-    'store': ('enzimos-store', 'PASS-store-package-built', 'usr/bin/store-app'),
-    'files': ('enzimos-files', 'PASS-files-package-built', 'usr/lib/enzui/apps/files-app'),
-    'text': ('enzimos-text', 'PASS-text-package-built', 'usr/lib/enzui/apps/text-app'),
-    'task-manager': ('enzimos-task-manager', 'PASS-task-manager-package-built', 'usr/lib/enzui/apps/task-manager-app'),
+    'store': ('enzim-store', 'PASS-store-package-built', 'usr/bin/enzim-store'),
+    'files': ('enzim-files', 'PASS-files-package-built', 'usr/lib/enzui/apps/enzim-files'),
+    'text': ('enzim-text', 'PASS-text-package-built', 'usr/lib/enzui/apps/enzim-text'),
+    'task-manager': ('enzim-task-manager', 'PASS-task-manager-package-built', 'usr/lib/enzui/apps/enzim-task-manager'),
     'app-permissions': ('enzimos-app-permissions', 'PASS-app-permissions-package-built', 'usr/bin/enzimos-app-permissions'),
     'remote-access': ('enzimos-remote-access', 'PASS-remote-access-package-built', 'usr/bin/enzimos-remote'),
     'developer-tools': ('enzimos-developer-tools', 'PASS-developer-tools-package-built', 'usr/bin/enzimos-developer'),
@@ -227,7 +227,7 @@ def stage(report_path, media, component):
     architecture = 'any' if component == 'archive-keyring' else 'x86_64'
     if '\npkgname = '+name+'\n' not in '\n'+info or '\npkgver = '+version+'-'+str(release)+'\n' not in '\n'+info or f'\narch = {architecture}\n' not in '\n'+info:
         raise ValueError('native package identity mismatch')
-    if component == 'dev-monitor' and '\ndepend = enzimos-terminal>=0.1.0-2\n' not in '\n'+info:
+    if component == 'dev-monitor' and '\ndepend = enzim-terminal>=0.1.0-2\n' not in '\n'+info:
         raise ValueError('monitor requires paired Terminal launch capability')
     if replaced is not None:
         lines = set(info.splitlines())

@@ -69,7 +69,7 @@ COMPONENTS = (
     'enzimos-inference-service', 'enzimos-ai-broker', 'enzimos-ai-onnx', 'enzimos-ai-gateway',
     'enzimos-dictation', 'enzimos-llama-cpu',
     'enzimos-llama-vulkan', 'enzimos-whisper-cpu', 'enzimos-sherpa-onnx-cpu', 'enzimos-streaming-speech',
-    'enzimos-files', 'enzimos-text', 'enzimos-terminal', 'enzimos-store',
+    'enzim-files', 'enzim-text', 'enzim-terminal', 'enzim-store',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
     'enzimos-desktop-runtime', 'enzimos-iso-runtime-layout', 'pacman',
 )

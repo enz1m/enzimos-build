@@ -150,7 +150,7 @@ check agent-harness-client '[[ $harness == *"harness-unavailable"* ]]'
 check recovery-image-ready '/usr/lib/enzimos-native/enzimos-policy recovery-image status | grep -q "\"live_bindings_match\":true" && [[ ! -e /var/lib/enzimos-control/recovery-image-pending ]]'
 check gamemode-ppd-owner 'pacman -Q gamemode >/dev/null && [[ -f /etc/polkit-1/rules.d/40-enzimos-gamemode.rules && -x /usr/lib/enzimos/gamemode-performance ]] && grep -q "gamemode-performance start" /usr/share/gamemode/gamemode.ini'
 check gaming-deferral-passthrough '/usr/lib/enzimos/defer-while-gaming /usr/bin/true && grep -q defer-while-gaming /usr/lib/systemd/system/enzimos-scrub.service'
-qkk=$(pacman -Qkk enzui-mcp-center enzimos-terminal enzimos-store enzimos-app-permissions enzimos-background-apps enzimos-dev-monitor enzimos-xdg-desktop-portal-hyprland 2>&1); printf 'ENZIMOS_FIRSTBOOT_QKK %s\n' "$(grep -v ', 0 altered files\|database file for' <<<"$qkk" | head -20 | tr '\n' '|')"
+qkk=$(pacman -Qkk enzui-mcp-center enzim-terminal enzim-store enzimos-app-permissions enzimos-background-apps enzimos-dev-monitor enzimos-xdg-desktop-portal-hyprland 2>&1); printf 'ENZIMOS_FIRSTBOOT_QKK %s\n' "$(grep -v ', 0 altered files\|database file for' <<<"$qkk" | head -20 | tr '\n' '|')"
 check os-package-files-intact '! grep -Eq "[1-9][0-9]* altered files|warning: [a-z0-9-]+: /" <<<"$qkk"'
 check lifecycle-caller-descriptor '[[ -f /usr/share/enzui/lifecycle-callers/dev.enzim.Background1.json && $(stat -c %U /usr/share/enzui/lifecycle-callers/dev.enzim.Background1.json) == root ]]'
 # The patched Hyprland portal replaces Arch's package: it owns Arch's paths, its binary is the

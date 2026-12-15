@@ -34,7 +34,7 @@ def overlay(report_path, desktop, output):
             destination.chmod(report['files'][member.name]['mode'])
             # Same bytes and time as the package, so pacman -Qkk stays clean.
             os.utime(destination, (member.mtime, member.mtime))
-    binding = {'schema': 1, 'component': 'terminal', 'repository': 'enzimos-terminal',
+    binding = {'schema': 1, 'component': 'terminal', 'repository': 'enzim-terminal',
                'revision': report['revision'], 'package': receipt,
                'producer_manifest_preserved': True, 'release_authorized': False}
     (output/'usr/share/enzui/terminal-ownership.json').write_text(json.dumps(binding, indent=2)+'\n')

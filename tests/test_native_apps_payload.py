@@ -19,7 +19,7 @@ class NativePayload(unittest.TestCase):
         arch = 'any' if component == 'archive-keyring' else 'x86_64'
         info = f'pkgname = {identity}\npkgver = {version}-1\narch = {arch}\n'.encode()
         if component == 'dev-monitor' and case != 'unpaired-monitor':
-            info += b'depend = enzimos-terminal>=0.1.0-2\n'
+            info += b'depend = enzim-terminal>=0.1.0-2\n'
         replaced = REPLACES.get(component)
         if replaced:
             provider = 'oo7' if component == 'keyring' else replaced
@@ -197,7 +197,7 @@ class NativePayload(unittest.TestCase):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
                 root=Path(directory); media=root/'media';media.mkdir()
                 if allowed:
-                    self.assertEqual(stage(self.fixture(root,case=case),media,'store')['package_name'],'enzimos-store')
+                    self.assertEqual(stage(self.fixture(root,case=case),media,'store')['package_name'],'enzim-store')
                 else:
                     with self.assertRaises(ValueError): stage(self.fixture(root,case=case),media,'store')
                     self.assertEqual(list(media.iterdir()),[])
@@ -245,7 +245,7 @@ class NativePayload(unittest.TestCase):
                         overlay(report, desktop, root/'result')
                     self.assertEqual(list(outside.iterdir()), [])
                 else:
-                    binary = desktop/'usr/lib/enzui/apps/terminal-emulator'
+                    binary = desktop/'usr/lib/enzui/apps/enzim-terminal'
                     binary.parent.mkdir(parents=True); binary.write_bytes(b'old Terminal')
                     result = overlay(report, desktop, root/'result')
                     self.assertEqual(binary.read_bytes(), b'old Terminal')
