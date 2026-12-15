@@ -44,7 +44,7 @@ class ToolsTests(unittest.TestCase):
             for path in MANIFESTS.glob('*.json'):
                 (root / path.name).write_bytes(path.read_bytes())
             _, apps, artifacts = validate_catalogue(root)
-            self.assertEqual(apps['browser']['flatpak_id'], 'org.enzim.Browser')
+            self.assertEqual(apps['browser']['flatpak_id'], 'dev.enzim.Browser')
             self.assertEqual(apps['browser']['delivery'], 'project-flatpak')
             self.assertIn('app-browser', artifacts['required_roles'])
 

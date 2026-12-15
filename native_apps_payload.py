@@ -91,7 +91,7 @@ def enabling_link(path, target, expected):
 
 def theme_link(path, target, expected):
     """An icon theme alias: a relative link from one theme icon to another inside the
-    same theme (e.g. utilities-terminal.svg -> io.github.enzui.Terminal.svg), naming a
+    same theme (e.g. utilities-terminal.svg -> dev.enzim.Terminal.svg), naming a
     drawing the package carries."""
     if posixpath.isabs(target) or not path.startswith(ICON_THEME + '/'):
         return False

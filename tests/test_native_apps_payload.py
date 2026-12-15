@@ -31,7 +31,7 @@ class NativePayload(unittest.TestCase):
         expected = {executable: {'sha256':hashlib.sha256(body).hexdigest(), 'mode':identifying}}
         members = [('.PKGINFO',info,0o644),(executable,body,identifying)]
         if component == 'icon-theme':
-            icon = 'usr/share/icons/enzim/scalable/apps/io.github.enzui.Terminal.svg'
+            icon = 'usr/share/icons/enzim/scalable/apps/dev.enzim.Terminal.svg'
             data = b'<svg/>'
             icon_mode = 0o755 if case == 'theme-executable' else 0o644
             for path, mode in [*ICON_THEME_FILES.items(), (icon, icon_mode)]:
@@ -76,7 +76,7 @@ class NativePayload(unittest.TestCase):
             if case != 'missing-enrollment-link':
                 link_path = ARCHIVE_KEYRING_LINK
                 expected[link_path] = {'link': '../enzimos-archive-enroll.service'}
-        aliases = {'theme-link': 'io.github.enzui.Terminal.svg', 'theme-dir-link': '../apps/io.github.enzui.Terminal.svg',
+        aliases = {'theme-link': 'dev.enzim.Terminal.svg', 'theme-dir-link': '../apps/dev.enzim.Terminal.svg',
                    'theme-escape-link': '../../../hicolor/scalable/apps/other.svg', 'theme-missing-link': 'missing.svg'}
         if case in aliases:
             link_path = 'usr/share/icons/enzim/scalable/' + ('mimetypes' if case == 'theme-dir-link' else 'apps') + '/utilities-terminal.svg'

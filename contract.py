@@ -152,7 +152,7 @@ def validate_catalogue(root):
     same(apps['schema_version'], 1, 'apps.version')
     same(apps['installation_scope'], 'system', 'apps.scope')
     same(apps['preinstallation_activates_accounts_or_remote'], False, 'apps.activation')
-    browser = {'id': 'browser', 'delivery': 'project-flatpak', 'flatpak_id': 'org.enzim.Browser'}
+    browser = {'id': 'browser', 'delivery': 'project-flatpak', 'flatpak_id': 'dev.enzim.Browser'}
     if legacy_product and 'source_builds' in apps:
         browser = {'id': 'zen', 'delivery': 'flathub-flatpak', 'flatpak_id': 'app.zen_browser.zen'}
     strict_baseline(apps['browser'], browser, 'browser')

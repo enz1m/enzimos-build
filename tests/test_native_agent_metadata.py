@@ -22,7 +22,7 @@ class NativeAgentMetadataTests(unittest.TestCase):
         self.destination = self.root / 'stage'
         (self.destination / 'usr/lib/enzui/apps').mkdir(parents=True)
         self.app = 'files-app'
-        self.app_id = 'io.github.enzui.Files'
+        self.app_id = 'dev.enzim.Files'
         self.unit = 'enzui-agent-' + self.app_id + '.service'
         self.metadata = self.source / self.app / 'packaging/agent'
         self.metadata.mkdir(parents=True)

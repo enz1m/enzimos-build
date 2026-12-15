@@ -729,7 +729,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         app_builds = dict(app_builds or {})
         if set(app_builds) - {'files', 'text', 'task-manager'}:raise Invalid('unknown native app build')
         if ('task-manager' in app_builds
-                and 'io.github.enzui.TaskManager' in enzimos_flatpaks.get('enzimos_flatpaks', [])):
+                and 'dev.enzim.TaskManager' in enzimos_flatpaks.get('enzimos_flatpaks', [])):
             raise Invalid('Task Manager is already selected as a Flatpak')
         # enzimos-mount depends on the Qt-free aft-mtp-mount package; admit both or neither.
         if bool(mount_build) != bool(aft_build):raise Invalid('mount and aft-mtp builds go together')

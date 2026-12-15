@@ -13,7 +13,7 @@ from contract import Invalid
 
 
 FLATHUB_APP = 'org.example.Viewer'
-BROWSER = 'org.enzim.Browser'
+BROWSER = 'dev.enzim.Browser'
 
 
 def source(root, name, remote, apps, status=None):
@@ -62,7 +62,7 @@ class FlatpakMediaTests(unittest.TestCase):
                 installs.extend(args)
         self.assertIn('runtime/org.freedesktop.Platform.VAAPI.Intel/x86_64/26.08', installs)
         self.assertIn('runtime/org.gnome.Platform.Locale/x86_64/51', installs)
-        self.assertIn('app/org.enzim.Browser/x86_64/stable', installs)
+        self.assertIn('app/dev.enzim.Browser/x86_64/stable', installs)
     def test_each_remote_gets_its_own_directory_and_declaration(self):
         flathub = source(self.root, 'fh', 'flathub.flatpakrepo', [FLATHUB_APP])
         ours = source(self.root, 'ez', 'enzimos.flatpakrepo', [BROWSER],

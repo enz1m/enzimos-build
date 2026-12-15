@@ -74,17 +74,17 @@ session_mime_env = [
     if line.startswith(('XDG_CURRENT_DESKTOP=', 'XDG_DATA_DIRS='))
 ]
 assert len(session_mime_env) == 2, session_mime_env
-browser = 'org.enzim.Browser' if 'org.enzim.Browser' in apps else 'app.zen_browser.zen'
-video = 'io.github.enzui.Video' if 'io.github.enzui.Video' in apps else 'org.enzimos.Photos'
+browser = 'dev.enzim.Browser' if 'dev.enzim.Browser' in apps else 'app.zen_browser.zen'
+video = 'dev.enzim.Video' if 'dev.enzim.Video' in apps else 'dev.enzim.Photos'
 for app, types in (
     (browser, ('x-scheme-handler/http', 'x-scheme-handler/https', 'text/html', 'application/xhtml+xml')),
-    ('io.github.enzui.Mail', ('x-scheme-handler/mailto',)),
-    ('io.github.enzui.Calendar', ('text/calendar',)),
-    ('io.github.enzui.Reader', ('application/pdf', 'application/epub+zip')),
-    ('io.github.enzui.Music', ('audio/ogg', 'audio/flac')),
-    ('org.enzimos.Photos', ('image/png', 'image/avif')),
+    ('dev.enzim.Mail', ('x-scheme-handler/mailto',)),
+    ('dev.enzim.Calendar', ('text/calendar',)),
+    ('dev.enzim.Reader', ('application/pdf', 'application/epub+zip')),
+    ('dev.enzim.Music', ('audio/ogg', 'audio/flac')),
+    ('dev.enzim.Photos', ('image/png', 'image/avif')),
     (video, ('video/mp4', 'video/webm')),
-    ('io.github.enzui.Remote', ('application/x-rdp',)),
+    ('dev.enzim.Remote', ('application/x-rdp',)),
 ):
     if app not in apps:
         continue
