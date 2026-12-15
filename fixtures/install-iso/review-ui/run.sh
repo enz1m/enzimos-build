@@ -14,7 +14,7 @@ cat > /etc/greetd/config.toml <<'CONF'
 vt = 1
 
 [default_session]
-command = "env XDG_STATE_HOME=/var/cache/enzui-greeter ENZIMOS_INSTALLER_ARGS=--demo /usr/lib/enzimos-installer-ui/installer-session"
+command = "env XDG_STATE_HOME=/var/cache/enzimos-greeter ENZIMOS_INSTALLER_ARGS=--demo /usr/lib/enzimos-installer-ui/installer-session"
 user = "greeter"
 CONF
 systemctl restart greetd
@@ -24,5 +24,5 @@ for _ in $(seq 240); do
     fi
     sleep 1
 done
-pgrep -f /usr/bin/enzimos-installer-ui >/dev/null || { printf 'ENZIMOS_REVIEW_UI_MISSING\n'; tail -40 /var/cache/enzui-greeter/enzimos-installer/compositor.log 2>/dev/null; journalctl -b --no-pager -u greetd | tail -20; }
+pgrep -f /usr/bin/enzimos-installer-ui >/dev/null || { printf 'ENZIMOS_REVIEW_UI_MISSING\n'; tail -40 /var/cache/enzimos-greeter/enzimos-installer/compositor.log 2>/dev/null; journalctl -b --no-pager -u greetd | tail -20; }
 sleep infinity

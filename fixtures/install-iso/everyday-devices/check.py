@@ -97,7 +97,7 @@ def mount_service():
     assert 'dev.enzim.MountSystem1' in activatable
     assert Path('/usr/share/dbus-1/services/dev.enzim.Mount1.service').is_file()
     assert run(['pkaction', '--action-id', 'dev.enzim.mount.user-mount', '--verbose']).stdout.count('implicit active:   yes') == 1
-    wants = Path('/usr/lib/systemd/user/enzui-session.target.wants/enzimos-mountd.service')
+    wants = Path('/usr/lib/systemd/user/enzimos-session.target.wants/enzimos-mountd.service')
     assert wants.is_symlink() and os.readlink(wants) == '../enzimos-mountd.service'
     assert run(['systemctl', 'is-active', 'enzimos-mount-cleanup.service']).stdout.strip() == 'active'
     assert run(['pkaction', '--action-id', 'dev.enzim.mount.boot-mount', '--verbose']).stdout.count('implicit active:   auth_admin_keep') == 1

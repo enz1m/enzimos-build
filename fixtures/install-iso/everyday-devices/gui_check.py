@@ -19,7 +19,7 @@ def ready():
         if not proc.name.isdecimal():
             continue
         try:
-            if proc.stat().st_uid == 1000 and (proc / 'exe').resolve().name == 'enzui-shell':
+            if proc.stat().st_uid == 1000 and (proc / 'exe').resolve().name == 'enzimos-shell':
                 return Path('/run/user/1000/bus').is_socket()
         except (PermissionError, FileNotFoundError, ProcessLookupError):
             pass

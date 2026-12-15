@@ -64,7 +64,7 @@ class NativePayload(unittest.TestCase):
             members.append((config_path,config_data,config_mode))
         links = {'timer-link': ('usr/lib/systemd/system', 'timers.target.wants', 'enzimos-flatpak-update.timer', True),
                  'foreign-link': ('usr/lib/systemd/system', 'timers.target.wants', 'enzimos-flatpak-update.timer', False),
-                 'session-link': ('usr/lib/systemd/user', 'enzui-session.target.wants', 'enzimos-mountd.service', True),
+                 'session-link': ('usr/lib/systemd/user', 'enzimos-session.target.wants', 'enzimos-mountd.service', True),
                  'default-target-link': ('usr/lib/systemd/user', 'default.target.wants', 'enzimos-mountd.service', True),
                  'system-service-link': ('usr/lib/systemd/system', 'multi-user.target.wants', 'enzimos-mount-boot.service', True)}
         link_path = None

@@ -87,11 +87,11 @@ set -euo pipefail
 cd /work
 while read -r source dest; do install -D -m "$( [[ $source == *.sh ]] && echo 0755 || echo 0644 )" "/installer/$source" "root/$dest"; done < live-files.txt
 compositor=usr/lib/enzui/compositor/hyprland-current-build
-compositor_bin=$compositor/enz-hyprland
-compositor_ctl=$compositor/hyprctl/enz-hyprctl
+compositor_bin=$compositor/enzimos-hyprland
+compositor_ctl=$compositor/hyprctl/enzimos-hyprctl
 if [[ ! -x root/$compositor_bin && ! -x root/$compositor_ctl ]]; then
-    compositor_bin=usr/bin/Hyprland
-    compositor_ctl=usr/bin/hyprctl
+    compositor_bin=usr/bin/enzimos-hyprland
+    compositor_ctl=usr/bin/enzimos-hyprctl
 fi
 for executable in usr/lib/enzimos-installer-ui/installer-session "$compositor_bin" "$compositor_ctl" usr/bin/enzimos-installer-ui; do
     [[ -x root/$executable ]] || { echo "Missing executable in graphical installer: /$executable" >&2; exit 1; }
@@ -381,7 +381,7 @@ GAMING_STAGE_FILES = ('usr/lib/modules-load.d/30-enzimos-controller.conf',
 
 
 def check_desktop_integration_packages(desktop, names, *, optional=()):
-    if (Path(desktop) / 'usr/lib/enzui/bin/enzui-password-hash').is_file():
+    if (Path(desktop) / 'usr/lib/enzui/bin/enzimos-password-hash').is_file():
         missing = LOGIN_PERSONALIZATION - set(names)
         if missing:
             raise Invalid('login personalization providers missing: ' + ', '.join(sorted(missing)))
@@ -633,7 +633,7 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
             desktop = out/'desktop-runtime'
             desktop_package_receipt, desktop_package_files = managed_desktop.unpack(desktop_package, desktop)
         if not desktop:raise Invalid('the live installer system needs the desktop stage (graphical installer)')
-        if (Path(desktop)/'usr/lib/enzui/bin/enzui-keyring-prompt').is_file() and not keyring_build:
+        if (Path(desktop)/'usr/lib/enzui/bin/enzimos-keyring-prompt').is_file() and not keyring_build:
             raise Invalid('oo7 keyring package required for this desktop')
         if terminal_build:
             from terminal_payload import overlay

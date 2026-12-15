@@ -8,7 +8,7 @@ fail=0
 check() { if eval "$2" >/dev/null 2>&1; then printf 'ENZIMOS_FIRSTBOOT_OK %s\n' "$1"; else printf 'ENZIMOS_FIRSTBOOT_FAIL %s\n' "$1"; fail=1; fi; }
 state=$(systemctl is-system-running --wait 2>/dev/null); printf 'ENZIMOS_FIRSTBOOT_STATE %s\n' "$state"
 systemctl --failed --no-legend --plain | sed 's/^/ENZIMOS_FIRSTBOOT_FAILED_UNIT /'
-[[ -f /var/cache/enzui-greeter/greeter-session.log ]] && tail -60 /var/cache/enzui-greeter/greeter-session.log | sed "s/^/ENZIMOS_FIRSTBOOT_GREETER_LOG /"
+[[ -f /var/cache/enzimos-greeter/greeter-session.log ]] && tail -60 /var/cache/enzimos-greeter/greeter-session.log | sed "s/^/ENZIMOS_FIRSTBOOT_GREETER_LOG /"
 for unit in $(systemctl --failed --no-legend --plain | awk '{print $1}'); do journalctl -b --no-pager -n 25 -u "$unit" | sed "s/^/ENZIMOS_FIRSTBOOT_UNIT_LOG $unit /"; done
 check running-state '[[ $state == running ]]'
 check root-subvolume '[[ $(findmnt -no FSROOT /) == /enzimos-root ]]'
@@ -166,7 +166,7 @@ q=dict(l.split() for l in subprocess.run(["pacman","-Q"],capture_output=True,tex
 bad=sorted(n for n,v in m["base_packages"].items() if q.get(n)!=v)
 print("ok" if not bad else "mismatch "+" ".join(bad[:8]))' 2>&1); printf 'ENZIMOS_FIRSTBOOT_DEVEXT %s\n' "${devext:0:300}"
 check developer-extension-matches-image '[[ $devext == ok ]]'
-check mount-service 'pacman -Q enzimos-mount android-file-transfer-enzimos && ! pacman -Q gvfs gvfs-smb gvfs-mtp 2>/dev/null && [[ -f /usr/share/dbus-1/services/dev.enzim.Mount1.service && -f /usr/share/dbus-1/system-services/dev.enzim.MountSystem1.service && -L /usr/lib/systemd/user/enzui-session.target.wants/enzimos-mountd.service && -L /usr/lib/systemd/system/multi-user.target.wants/enzimos-mount-cleanup.service ]] && systemctl is-active --quiet enzimos-mount-cleanup.service && [[ $(systemctl show -p ActiveState --value enzimos-mount-boot.service) != failed ]] && pkaction --action-id dev.enzim.mount.user-mount >/dev/null && ! systemctl is-active --quiet enzimos-mount-system.service'
+check mount-service 'pacman -Q enzimos-mount android-file-transfer-enzimos && ! pacman -Q gvfs gvfs-smb gvfs-mtp 2>/dev/null && [[ -f /usr/share/dbus-1/services/dev.enzim.Mount1.service && -f /usr/share/dbus-1/system-services/dev.enzim.MountSystem1.service && -L /usr/lib/systemd/user/enzimos-session.target.wants/enzimos-mountd.service && -L /usr/lib/systemd/system/multi-user.target.wants/enzimos-mount-cleanup.service ]] && systemctl is-active --quiet enzimos-mount-cleanup.service && [[ $(systemctl show -p ActiveState --value enzimos-mount-boot.service) != failed ]] && pkaction --action-id dev.enzim.mount.user-mount >/dev/null && ! systemctl is-active --quiet enzimos-mount-system.service'
 check icon-theme-default 'pacman -Q enzimos-icon-theme && [[ -f /usr/share/icons/enzim/index.theme && -f /usr/share/icons/enzim/icon-theme.cache ]] && [[ $(GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface icon-theme) == "'"'enzim'"'" ]]'
 check dev-monitor-activatable 'pacman -Q enzimos-dev-monitor && [[ -f /usr/share/dbus-1/services/dev.enzim.DevMonitor1.service && -x /usr/bin/devmon ]] && [[ $(systemctl --global is-enabled enzimos-dev-monitor.service 2>/dev/null) != enabled ]]'
 # Online fallback-root retirement on real btrfs: four fallback roots, auto keeps the two newest.

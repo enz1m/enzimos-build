@@ -6,7 +6,7 @@ ROOT=Path('/usr/share/enzui')
 report=json.loads((ROOT/'desktop-snapshot.json').read_text())
 for name,identity in report['binaries'].items():
     assert hashlib.sha256((ROOT/'bin'/name).read_bytes()).hexdigest()==identity
-comp=ROOT/'bin/enz-hyprland'
+comp=ROOT/'bin/enzimos-hyprland'
 if not comp.is_file():
     comp=ROOT/'bin/Hyprland'
 assert hashlib.sha256(comp.read_bytes()).hexdigest()==report['compositor_sha256']
@@ -18,18 +18,18 @@ def wait(label,check,limit=120):
     raise AssertionError(label)
 def alive(name,user):
     return subprocess.run(['pgrep','-u',user,'-f',str(ROOT/'bin'/name)],stdout=subprocess.DEVNULL).returncode==0
-wait('greeter missing',lambda:alive('enzui-greeter','greeter'))
+wait('greeter missing',lambda:alive('enzimos-greeter','greeter'))
 print('ENZIMOS_DESKTOP_GREETER_UP',flush=True)
-wait('desktop login missing',lambda:alive('enzui-shell','admin'),limit=180)
+wait('desktop login missing',lambda:alive('enzimos-shell','admin'),limit=180)
 print('ENZIMOS_DESKTOP_SESSION_UP',flush=True)
-wait('polkit agent missing',lambda:alive('enzui-polkit-agent','admin'))
-wait('wallpaper missing',lambda:alive('enzui-wallpaper','admin'))
+wait('polkit agent missing',lambda:alive('enzimos-polkit-agent','admin'))
+wait('wallpaper missing',lambda:alive('enzimos-wallpaper','admin'))
 instances=list(Path('/run/user/1000/hypr').glob('*'))
 assert len(instances)==1
 instance=instances[0].name
-control=Path('/usr/lib/enzui/compositor/hyprland-current-build/hyprctl/enz-hyprctl')
+control=Path('/usr/lib/enzui/compositor/hyprland-current-build/hyprctl/enzimos-hyprctl')
 if not control.is_file():
-    control=Path('/usr/bin/hyprctl')
+    control=Path('/usr/bin/enzimos-hyprctl')
 def ctl(*args):
     return subprocess.check_output(['runuser','-u','admin','--','env','XDG_RUNTIME_DIR=/run/user/1000',f'HYPRLAND_INSTANCE_SIGNATURE={instance}',str(control),*args],text=True)
 assert report['pointer_plugin_functional_in_installed_session'] is False

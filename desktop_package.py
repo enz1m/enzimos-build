@@ -12,10 +12,10 @@ from contract import Invalid, digest
 NAME = 'enzimos-desktop-runtime'
 MEDIA_FILE = 'desktop-runtime.pkg.tar.zst'
 REQUIRED = (
-    'usr/bin/enzui-session',
-    'usr/lib/enzui/compositor/hyprland-current-build/enz-hyprland',
+    'usr/bin/enzimos-session',
+    'usr/lib/enzui/compositor/hyprland-current-build/enzimos-hyprland',
     'usr/lib/enzui/compositor/shell-plugins/enzui-pointer-events.so',
-    'usr/lib/enzui/bin/enzui-settings',
+    'usr/lib/enzui/bin/enzimos-settings',
 )
 
 

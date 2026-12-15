@@ -14,7 +14,7 @@ for rel,digest in adapters.items():assert hashlib.sha256((Path('/')/rel).read_by
 BIN=Path(report['layout']['bin'])
 comp=Path(report['layout']['compositor'])
 for rel,digest in json.loads((ROOT/'os-integration.json').read_text())['compatibility_libraries'].items():assert hashlib.sha256((Path('/')/rel).read_bytes()).hexdigest()==digest
-for binary in [*(BIN.iterdir()),*(Path(report['layout']['apps']).iterdir()),next(p for p in (comp/'hyprland-current-build/enz-hyprland',comp/'hyprland-current-build/Hyprland') if p.exists())]:
+for binary in [*(BIN.iterdir()),*(Path(report['layout']['apps']).iterdir()),next(p for p in (comp/'hyprland-current-build/enzimos-hyprland',comp/'hyprland-current-build/Hyprland') if p.exists())]:
     if binary.read_bytes()[:4]!=b'\x7fELF':continue
     links=subprocess.run(['ldd',str(binary)],env={**os.environ,'LD_LIBRARY_PATH':str(comp/'prefix/lib')},capture_output=True,text=True)
     assert links.returncode==0 and 'not found' not in links.stdout+links.stderr,(str(binary),links.stdout,links.stderr)
@@ -32,18 +32,18 @@ def alive(name,user):
             if proc.stat().st_uid==uid and (proc/'exe').resolve()==BIN/name:return True
         except (FileNotFoundError,PermissionError,ProcessLookupError):pass
     return False
-wait('greeter missing',lambda:alive('enzui-greeter','greeter'))
+wait('greeter missing',lambda:alive('enzimos-greeter','greeter'))
 print('ENZIMOS_DESKTOP_GREETER_UP',flush=True)
-wait('desktop login missing',lambda:alive('enzui-shell','admin'),limit=180)
+wait('desktop login missing',lambda:alive('enzimos-shell','admin'),limit=180)
 print('ENZIMOS_DESKTOP_SESSION_UP',flush=True)
-wait('polkit agent missing',lambda:alive('enzui-polkit-agent','admin'))
-wait('wallpaper missing',lambda:alive('enzui-wallpaper','admin'))
+wait('polkit agent missing',lambda:alive('enzimos-polkit-agent','admin'))
+wait('wallpaper missing',lambda:alive('enzimos-wallpaper','admin'))
 instances=list(Path('/run/user/1000/hypr').glob('*'))
 assert len(instances)==1
 instance=instances[0].name
-control=comp/'hyprland-current-build/hyprctl/enz-hyprctl'
+control=comp/'hyprland-current-build/hyprctl/enzimos-hyprctl'
 if not control.is_file():
-    control=Path('/usr/bin/hyprctl')
+    control=Path('/usr/bin/enzimos-hyprctl')
 def ctl(*args):
     return subprocess.check_output(['runuser','-u','admin','--','env','XDG_RUNTIME_DIR=/run/user/1000',f'HYPRLAND_INSTANCE_SIGNATURE={instance}',str(control),*args],text=True)
 assert ctl('--batch','repl return hl.plugin and hl.plugin.enzui_sidebar_scene ~= nil or false').strip()=='true'
@@ -107,8 +107,8 @@ if 'app.zen_browser.zen' in apps:
     wait('native browser portal missing',lambda:'dev.enzim.FileChooser' in ctl('-j','clients'),limit=300)
     print('ENZIMOS_ZEN_NATIVE_PORTAL_UP',flush=True)
     wait('native browser portal close',lambda:'dev.enzim.FileChooser' not in ctl('-j','clients'),limit=300)
-ctl('dispatch','hl.dsp.exec_cmd('+json.dumps('ENZUI_SETTINGS_PAGE=agents/permissions enzui-settings')+')')
-wait('Settings missing',lambda:alive('enzui-settings','admin'))
+ctl('dispatch','hl.dsp.exec_cmd('+json.dumps('ENZUI_SETTINGS_PAGE=agents/permissions enzimos-settings')+')')
+wait('Settings missing',lambda:alive('enzimos-settings','admin'))
 print('ENZIMOS_SETTINGS_AGENTS_UP',flush=True)
 wait('interactive review completion',lambda:Path('/home/admin/zen-reviewed').exists(),limit=600)
 print('ENZIMOS_DESKTOP_ZEN_PASS',flush=True)

@@ -4,7 +4,7 @@ exec >/dev/ttyS0 2>&1
 sleep 5
 if [[ -f /run/enzimos-recovery-console ]]; then
     if systemctl is-active --quiet greetd; then printf 'ENZIMOS_CONSOLE_FAIL unexpected graphical/console service\n'; exit 1; fi
-    if pgrep -x enz-hyprland || pgrep -x Hyprland; then printf 'ENZIMOS_CONSOLE_FAIL unexpected graphical/console service\n'; exit 1; fi
+    if pgrep -x enzimos-hyprlan || pgrep -x Hyprland; then printf 'ENZIMOS_CONSOLE_FAIL unexpected graphical/console service\n'; exit 1; fi
     if pgrep -x plymouthd; then printf 'ENZIMOS_CONSOLE_FAIL unexpected graphical/console service\n'; exit 1; fi
     systemctl is-active --quiet enzimos-recovery-console
     if journalctl -b -u plymouth-start --no-pager | grep 'Started Show Plymouth' >/dev/null; then printf 'ENZIMOS_CONSOLE_FAIL graphical splash started\n'; exit 1; fi

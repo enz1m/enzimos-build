@@ -374,7 +374,7 @@ def build(root, output, published, receipt):
     run('systemd-hwdb', '--root', root, '--usr', 'update')
     compositor = '/usr/lib/enzimos-recovery-compositor'
     check_linkage(root, '/usr/bin/greetd')
-    check_linkage(root, f'{compositor}/hyprland-current-build/enz-hyprland',
+    check_linkage(root, f'{compositor}/hyprland-current-build/enzimos-hyprland',
                   '/usr/bin/enzimos-recovery', library_path=f'{compositor}/prefix/lib')
     kernels = [path for path in (root/'usr/lib/modules').iterdir()
                if (path/'pkgbase').is_file() and (path/'pkgbase').read_text().strip() == 'linux']

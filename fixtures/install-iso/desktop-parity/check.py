@@ -65,10 +65,10 @@ if (selection / 'enzimos-flatpaks.txt').is_file():
     declared.update((selection / 'enzimos-flatpaks.txt').read_text().split())
 assert apps == declared, (apps, declared)
 print('ENZIMOS_PARITY_PROVIDERS_PASS', flush=True)
-wait('native greeter', lambda: alive('enzui-greeter', 'greeter'))
+wait('native greeter', lambda: alive('enzimos-greeter', 'greeter'))
 print('ENZIMOS_PARITY_GREETER_READY', flush=True)
-wait('real account login', lambda: alive('enzui-shell', 'admin'), seconds=600)
-wait('polkit agent', lambda: alive('enzui-polkit-agent', 'admin'))
+wait('real account login', lambda: alive('enzimos-shell', 'admin'), seconds=600)
+wait('polkit agent', lambda: alive('enzimos-polkit-agent', 'admin'))
 time.sleep(8)
 manager = user(['systemctl', '--user', 'show-environment'])
 for setting in ['XMODIFIERS=@im=fcitx', 'QT_IM_MODULE=fcitx', 'SDL_IM_MODULE=fcitx']:
@@ -185,9 +185,9 @@ print('ENZIMOS_PARITY_UDISKS_PASS', flush=True)
 instances = list(Path('/run/user/1000/hypr').glob('*'))
 assert len(instances) == 1
 signature = instances[0].name
-control = Path('/usr/lib/enzui/compositor/hyprland-current-build/hyprctl/enz-hyprctl')
+control = Path('/usr/lib/enzui/compositor/hyprland-current-build/hyprctl/enzimos-hyprctl')
 if not control.is_file():
-    control = Path('/usr/bin/hyprctl')
+    control = Path('/usr/bin/enzimos-hyprctl')
 def dispatch(expression):
     return user(['env', 'HYPRLAND_INSTANCE_SIGNATURE=' + signature, str(control), 'dispatch', expression])
 
@@ -200,7 +200,7 @@ if 'app.zen_browser.zen' in apps:
     print('ENZIMOS_PARITY_ZEN_VISUAL_READY', flush=True)
     wait('Zen visual acknowledgement', lambda: Path('/home/admin/parity-zen-reviewed').is_file(), seconds=900)
     user(['flatpak', 'kill', 'app.zen_browser.zen'])
-dispatch('hl.dsp.exec_cmd("enzui-settings")')
+dispatch('hl.dsp.exec_cmd("enzimos-settings")')
 print('ENZIMOS_PARITY_VISUAL_READY', flush=True)
 wait('visual acknowledgement', lambda: Path('/home/admin/parity-reviewed').is_file(), seconds=900)
 print('ENZIMOS_DESKTOP_PARITY_PASS', flush=True)

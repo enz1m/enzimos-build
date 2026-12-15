@@ -85,7 +85,7 @@ def enabling_link(path, target, expected):
     if parts[:4] in (('usr', 'lib', 'systemd', 'system'), ('usr', 'lib', 'systemd', 'user')) and parts[4] == 'timers.target.wants':
         return parts[5].endswith('.timer')
     return parts[5].endswith('.service') and (
-        (parts[:4] == ('usr', 'lib', 'systemd', 'user') and parts[4] == 'enzui-session.target.wants')
+        (parts[:4] == ('usr', 'lib', 'systemd', 'user') and parts[4] == 'enzimos-session.target.wants')
         or (parts[:4] == ('usr', 'lib', 'systemd', 'system') and parts[4] == 'multi-user.target.wants'))
 
 
