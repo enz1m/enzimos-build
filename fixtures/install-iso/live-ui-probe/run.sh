@@ -3,8 +3,8 @@
 # Run the installer in demo mode and copy its journal to the serial console.
 set -uo pipefail
 here=$(dirname "$0")
-if [[ -f $here/enzimos-installer ]]; then
-    install -m0755 "$here/enzimos-installer" /usr/bin/enzimos-installer
+if [[ -f $here/enzimos-installer-ui ]]; then
+    install -m0755 "$here/enzimos-installer-ui" /usr/bin/enzimos-installer-ui
     cp -r "$here/data/usr/." /usr/ && chmod 0755 /usr/lib/enzimos-installer-ui/installer-session
 fi
 systemctl stop greetd

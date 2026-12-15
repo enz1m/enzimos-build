@@ -93,7 +93,7 @@ if [[ ! -x root/$compositor_bin && ! -x root/$compositor_ctl ]]; then
     compositor_bin=usr/bin/Hyprland
     compositor_ctl=usr/bin/hyprctl
 fi
-for executable in usr/lib/enzimos-installer-ui/installer-session "$compositor_bin" "$compositor_ctl" usr/bin/enzimos-installer; do
+for executable in usr/lib/enzimos-installer-ui/installer-session "$compositor_bin" "$compositor_ctl" usr/bin/enzimos-installer-ui; do
     [[ -x root/$executable ]] || { echo "Missing executable in graphical installer: /$executable" >&2; exit 1; }
 done
 install -m 0644 VERSION root/usr/lib/enzimos-installer/VERSION

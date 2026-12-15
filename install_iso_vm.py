@@ -176,7 +176,7 @@ def payload_iso(out, build):
             repos = Path(__file__).resolve().parents[1]
             ui = repos/'enzimos-installer-ui'
             live = repos/'enzimos-installer/live'
-            shutil.copyfile(ui/'target/release/enzimos-installer', stage/'enzimos-installer')
+            shutil.copyfile(ui/'target/release/enzimos-installer-ui', stage/'enzimos-installer-ui')
             for source, destination in (
                 (live/'installer-session.sh', 'lib/enzimos-installer-ui/installer-session'),
                 (live/'installer-hyprland.lua', 'share/enzimos-installer-ui/hyprland.lua'),
