@@ -327,7 +327,7 @@ def xorriso(stage, out, *, expose_efi_tree=False):
 
 
 XWAYLAND_BINARY = 'usr/lib/enzimos-desktop/compositor/hyprland-current-build/Xwayland'
-XWAYLAND_COPYING = 'usr/share/licenses/enzui-desktop/Xwayland-COPYING'
+XWAYLAND_COPYING = 'usr/share/licenses/enzimos-desktop/Xwayland-COPYING'
 XWAYLAND_RUNTIME = {'xorg-xwayland', 'xorg-xkbcomp', 'xkeyboard-config', 'libbsd', 'libmd'}
 
 
