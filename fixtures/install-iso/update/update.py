@@ -21,7 +21,7 @@ def run(*args, **kw):return subprocess.run([str(a) for a in args], check=True, *
 
 
 def stage1():
-    for unit in ('enzimos-home-history.timer', 'enzimos-scrub.timer', 'enzimos-trim.timer', 'enzimos-deferred.timer', 'snapper-cleanup.timer', 'snapper-timeline.timer'):
+    for unit in ('enzimos-home-history.timer', 'enzimos-scrub.timer', 'enzimos-trim.timer', 'enzimos-balance.timer', 'enzimos-deferred.timer', 'snapper-cleanup.timer', 'snapper-timeline.timer'):
         subprocess.run(['systemctl', 'stop', unit])
     key = Path('/run/enzimos-test-signing');key.mkdir(mode=0o700)
     env = dict(os.environ, GNUPGHOME=str(key))

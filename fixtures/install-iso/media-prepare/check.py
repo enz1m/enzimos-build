@@ -11,7 +11,7 @@ if devices:
     assert len(devices)==1 and devices[0].startswith('sd')
     subprocess.run(['mkfs.ext4','-F','-L','ENZIMOS_RESCUE_USB','/dev/'+devices[0]],check=True)
     print('ENZIMOS_MEDIA_PRIVATE_USB_READY',flush=True)
-for unit in ('enzimos-home-history.timer','enzimos-backup.timer','enzimos-scrub.timer','enzimos-trim.timer','enzimos-deferred.timer','snapper-cleanup.timer','snapper-timeline.timer'):
+for unit in ('enzimos-home-history.timer','enzimos-backup.timer','enzimos-scrub.timer','enzimos-trim.timer','enzimos-balance.timer','enzimos-deferred.timer','snapper-cleanup.timer','snapper-timeline.timer'):
     subprocess.run(['systemctl','stop',unit],check=True)
 Path('/etc/enzimos-media-marker').write_text('SNAPSHOT BEFORE DAMAGE\n')
 # The verifier is in the retained snapshot; it runs only after automatic adoption.

@@ -256,7 +256,7 @@ def activation():
     for service in active:CHECK(command_ok(['systemctl','is-active','--quiet',service]),'service not active: '+service)
     for service in ('systemd-networkd','systemd-timesyncd','dnsmasq'):
         CHECK(not command_ok(['systemctl','is-active','--quiet',service]),'competing/server role active: '+service)
-    for timer in ('enzimos-home-history','enzimos-scrub','enzimos-trim'):
+    for timer in ('enzimos-home-history','enzimos-scrub','enzimos-trim','enzimos-balance'):
         CHECK(output(['systemctl','is-enabled',timer+'.timer'])=='enabled','timer not enabled: '+timer)
     CHECK(not command_ok(['systemctl','is-enabled','--quiet','enzimos-backup.timer']),'external backups default on')
     for timer in ('snapper-timeline.timer','fstrim.timer'):
@@ -300,7 +300,7 @@ def run_all(case,check):
     global CHECK
     CHECK=check;BASE.mkdir(parents=True,exist_ok=True)
     # Freeze only TEST scheduling while deliberately changing the guest clock.
-    timers=('enzimos-home-history.timer','enzimos-scrub.timer','enzimos-trim.timer','snapper-cleanup.timer','snapper-timeline.timer','shadow.timer')
+    timers=('enzimos-home-history.timer','enzimos-scrub.timer','enzimos-trim.timer','enzimos-balance.timer','snapper-cleanup.timer','snapper-timeline.timer','shadow.timer')
     active_timers={timer:command_ok(['systemctl','is-active','--quiet',timer]) for timer in timers}
     for timer in timers:run(['systemctl','stop',timer])
     failures=[]
