@@ -429,6 +429,9 @@ def live_menu(menu, development):
 
 GL = 'org.freedesktop.Platform.GL.default'
 VAAPI_INTEL = 'org.freedesktop.Platform.VAAPI.Intel'
+# Every default app targets this Platform branch; another branch would ride on
+# every install.
+PLATFORM_BRANCHES = ('26.08',)
 
 
 def offline_refs(apps):
@@ -436,7 +439,7 @@ def offline_refs(apps):
     graphics = []
     runtimes = ['runtime/org.gnome.Platform/x86_64/51',
                 'runtime/org.gnome.Platform.Locale/x86_64/51']
-    for branch in ('25.08', '26.08'):
+    for branch in PLATFORM_BRANCHES:
         graphics.extend([f'runtime/{GL}/x86_64/{branch}', f'runtime/{GL}/x86_64/{branch}-extra',
                          f'runtime/{VAAPI_INTEL}/x86_64/{branch}'])
         runtimes.extend([f'runtime/org.freedesktop.Platform/x86_64/{branch}',

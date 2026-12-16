@@ -139,7 +139,7 @@ class FlatpakMediaTests(unittest.TestCase):
             'commits': dict.fromkeys(apps, commit),
         }))
         fleet, runtimes, graphics = build_install_iso.offline_refs(apps)
-        self.assertEqual((len(fleet), len(runtimes), len(graphics)), (len(apps) + 1, 14, 6))
+        self.assertEqual((len(fleet), len(runtimes), len(graphics)), (len(apps) + 1, 8, 3))
         repo = ours/'usb/.ostree/repo/refs/mirrors/dev.enzim.Apps'
         for directory, collection, refs in (
             (ours, 'dev.enzim.Apps', fleet),
