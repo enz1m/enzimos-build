@@ -60,7 +60,7 @@ EXTRA_ARCH = ('squashfs-tools', 'linux-firmware-marvell', 'gst-plugin-va', 'gst-
 # enzimos-os and enzimos repositories is used.
 COMPONENTS = (
     'enzimos-native-policy', 'enzimos-system-backend', 'enzimos-updates',
-    'enzimos-archive-keyring',
+    'enzimos-keyring',
     'enzimos-native-runtime', 'enzimos-installer', 'enzimos-remote-access-runtime',
     'enzimos-updates-runtime', 'enzimos-recovery-tools',
     'oo7-enzimos', 'greetd-enzimos', 'enzimos-agent-harness', 'enzimos-developer-tools',

@@ -12,7 +12,7 @@ COMPONENTS = {
     'phone-link': ('enzimos-phone-link', 'PASS-phone-link-package-built', 'usr/libexec/enzimos-phone-link/phone-link-signaling'),
     'mount': ('enzimos-mount', 'PASS-mount-package-built', 'usr/lib/enzimos-mount/enzimos-mountd'),
     'aft-mtp': ('android-file-transfer-enzimos', 'PASS-aft-mtp-package-built', 'usr/bin/aft-mtp-mount'),
-    'archive-keyring': ('enzimos-archive-keyring', 'PASS-archive-keyring-package-built',
+    'archive-keyring': ('enzimos-keyring', 'PASS-archive-keyring-package-built',
                         'usr/lib/enzimos/enzimos-archive-enroll'),
     'keyring': ('oo7-enzimos', 'PASS-keyring-package-built', 'usr/bin/oo7-daemon'),
     'greetd': ('greetd-enzimos', 'PASS-greetd-package-built', 'usr/bin/greetd'),
@@ -105,7 +105,7 @@ ARCHIVE_KEYRING_FILES = {
     'usr/share/pacman/keyrings/enzimos.gpg': 0o644,
     'usr/share/pacman/keyrings/enzimos-trusted': 0o644,
     'usr/share/enzimos/pacman-repositories.conf': 0o644,
-    'usr/share/licenses/enzimos-archive-keyring/LICENSE': 0o644,
+    'usr/share/licenses/enzimos-keyring/LICENSE': 0o644,
 }
 ARCHIVE_KEYRING_LINK = 'usr/lib/systemd/system/multi-user.target.wants/enzimos-archive-enroll.service'
 
