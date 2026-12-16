@@ -70,7 +70,7 @@ COMPONENTS = (
     'enzimos-dictation', 'enzimos-llama-cpu',
     'enzimos-llama-vulkan', 'enzimos-whisper-cpu', 'enzimos-sherpa-onnx-cpu', 'enzimos-streaming-speech',
     'enzim-files', 'enzim-text', 'enzim-terminal', 'enzim-store',
-    'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
+    'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link', 'enzimos-server-link',
     'enzimos-desktop-runtime', 'enzimos-iso-runtime-layout', 'pacman',
 )
 CUPS_PACKAGES = ('cups', 'libcups')
