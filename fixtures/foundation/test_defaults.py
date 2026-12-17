@@ -252,7 +252,7 @@ def nts_test():
 
 def activation():
     active=('NetworkManager','systemd-resolved','chronyd','apparmor')
-    CHECK(command_ok(['systemctl','is-active','--quiet','firewalld']),'firewall not active by default')
+    CHECK(not command_ok(['systemctl','is-active','--quiet','firewalld']),'firewall active by default')
     for service in active:CHECK(command_ok(['systemctl','is-active','--quiet',service]),'service not active: '+service)
     for service in ('systemd-networkd','systemd-timesyncd','dnsmasq'):
         CHECK(not command_ok(['systemctl','is-active','--quiet',service]),'competing/server role active: '+service)

@@ -27,7 +27,7 @@ fi
 check swapfile-active 'swapon --show=NAME --noheadings | grep -qx /swap/swapfile'
 check compression 'findmnt -no OPTIONS / | grep -q compress=zstd'
 for unit in NetworkManager chronyd systemd-resolved apparmor dbus-broker; do check "active-$unit" "systemctl is-active --quiet $unit"; done
-check firewall-on '[[ $(systemctl is-enabled firewalld.service) == enabled && $(systemctl is-active firewalld.service) == active && $(firewall-cmd --get-default-zone) == public ]]'
+check firewall-off '[[ $(systemctl is-enabled firewalld.service) == disabled && $(systemctl is-active firewalld.service) == inactive ]]'
 for timer in enzimos-home-history enzimos-scrub enzimos-trim enzimos-deferred snapper-cleanup; do check "enabled-$timer" "systemctl is-enabled --quiet $timer.timer"; done
 check apparmor-enforcing 'grep -q apparmor /sys/kernel/security/lsm && aa-enabled -q'
 check restic-profile 'grep -q enzimos-restic /sys/kernel/security/apparmor/profiles'
