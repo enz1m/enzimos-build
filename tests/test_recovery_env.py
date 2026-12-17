@@ -29,6 +29,12 @@ class RecoveryEnvironmentSources(unittest.TestCase):
             self.assertEqual(recovery_env.env_source(name), recovery_env.LOCAL_ENV/name)
         self.assertEqual(recovery_env.env_source('greetd.toml'), recovery_env.LOCAL_ENV/'greetd.toml')
 
+    def test_kiosk_compositor_matches_the_recovery_app_id(self):
+        config = recovery_env.KIOSK_COMPOSITOR.read_text()
+        classes = re.findall(r'class = "([^"]+)"', config)
+        self.assertEqual(classes, ['^dev[.]enzim[.]Recovery$'] * 2)
+        self.assertTrue(re.fullmatch(classes[0], 'dev.enzim.Recovery'))
+
     def test_terminal_starts_with_ram_environment_guidance(self):
         path = recovery_env.env_source('terminalrc')
         destination, mode = recovery_env.ENV_FILES['terminalrc']

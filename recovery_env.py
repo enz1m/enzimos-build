@@ -20,6 +20,7 @@ from signed_bootstrap import FREE_FLOOR, new_output
 
 RECOVERY_UI = Path(__file__).resolve().parents[1]/'enzimos-recovery-ui'
 LOCAL_ENV = Path(__file__).resolve().parent/'recovery-env'
+KIOSK_COMPOSITOR = Path(__file__).resolve().parent/'recovery-hyprland.lua'
 ROOTS = [
     'base', 'linux', 'mkinitcpio', 'plymouth', 'greetd', 'sudo', 'pam', 'shadow',
     'networkmanager', 'iproute2', 'iputils', 'openssh', 'cifs-utils',
@@ -234,7 +235,7 @@ done < /work/packages.txt
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(env_source(name), dest)
         dest.chmod(mode)
-    shutil.copyfile(RECOVERY_UI/'data/hyprland.lua', root/'usr/share/enzimos-recovery/hyprland.lua')
+    shutil.copyfile(KIOSK_COMPOSITOR, root/'usr/share/enzimos-recovery/hyprland.lua')
     if recovery_build:
         built = Path(recovery_build).resolve(strict=True)
         for name, rel in (('enzimos-recovery', 'usr/bin/enzimos-recovery'),
