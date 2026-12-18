@@ -7,11 +7,13 @@ from pathlib import Path
 import json
 import os
 import re
+import runpy
 import shutil
 import stat
 import subprocess
 import sys
 
+TREE = runpy.run_path(str(Path(__file__).with_name('package_tree.py')))
 DATA = Path('/usr/lib/enzimos/recovery-env')
 ROOTS = (
     'base', 'linux', 'mkinitcpio', 'plymouth', 'greetd-enzimos', 'sudo', 'pam', 'shadow',
@@ -81,6 +83,8 @@ def recovery_packages(database=Path("/var/lib/pacman/local")):
             continue
         desc = fields(entry / 'desc')
         name, = desc['%NAME%']
+        if name in packages:
+            raise ValueError(f'duplicate installed package {name}')
         packages[name] = (entry, desc.get('%DEPENDS%', []))
         for alias in desc.get('%PROVIDES%', []):
             provides.setdefault(bare(alias), name)
@@ -99,34 +103,67 @@ def recovery_packages(database=Path("/var/lib/pacman/local")):
         yield entry
 
 
-def recovery_members(packages):
-    for entry in packages:
-        for member in fields(entry/'files').get('%FILES%', []):
-            path = Path(member)
-            if not path.parts or '..' in path.parts or path.is_absolute():
-                raise ValueError(f'invalid installed package path: {member}')
-            if path.parts[0] == 'usr' or any(path == prefix or prefix in path.parents
-                                             for prefix in map(Path, PUBLIC_CONFIG)):
-                yield path
+DESKTOP_ROOTS = tuple(map(Path, DESKTOP_PATHS))
+CONFIG_ROOTS = tuple(map(Path, PUBLIC_CONFIG))
 
 
-def copy_member(root, member):
-    source, dest = Path('/') / member, root / member
+def selected(member, desktop):
+    if any(member == path or path in member.parents for path in DESKTOP_ROOTS):
+        return True
+    if desktop:
+        return False
+    # The kiosk generates its own accounts, state, boot tree and service configuration.
+    return member in (Path('etc'), Path('etc/sudoers.d')) or (
+        member.parts[0] == 'usr' and kiosk_member(member)) or any(
+        member == path or path in member.parents for path in CONFIG_ROOTS)
+
+
+def recovery_members(packages, desktop):
+    members = {}
+    for entry in [*packages, desktop]:
+        files = fields(entry/'files').get('%FILES%', [])
+        records = set()
+        for member, record in TREE['inventory'](entry):
+            directory = record[b'type'] == b'dir'
+            records.add(str(member) + ('/' if directory else ''))
+            if not selected(member, entry == desktop):
+                continue
+            if member in members and (not directory or members[member][b'type'] != b'dir'):
+                raise ValueError(f'duplicate recovery member: {member}')
+            members[member] = record
+        if records != set(files) or len(records) != len(files):
+            raise ValueError(f'incomplete package records in {entry}')
+    for path in (*DESKTOP_PATHS, 'usr/bin/restic', 'usr/lib/enzimos-recovery/enzimos-recovery-backup'):
+        if Path(path) not in members:
+            raise ValueError(f'missing recovery package record: {path}')
+    return members
+
+
+def copy_member(root, member, record, links, system=Path('/')):
+    source, dest = system/member, root/member
     if not dest.parent.resolve().is_relative_to(root):
         raise ValueError(f'recovery package path crosses a symbolic link: {member}')
     owner = source.lstat()
     kind = owner.st_mode
-    if stat.S_ISDIR(kind):
-        dest.mkdir(parents=True, exist_ok=True)
-        return
+    if member.parts[0] == 'usr':
+        TREE['check'](source, member, record)
+    elif not {b'dir': stat.S_ISDIR, b'file': stat.S_ISREG, b'link': stat.S_ISLNK}[record[b'type']](kind):
+        raise ValueError(f'invalid public configuration type: {member}')
     dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.is_symlink() or dest.exists():
-        return
-    if not (stat.S_ISREG(kind) or stat.S_ISLNK(kind)):
-        raise ValueError(f'unsupported recovery file type: {source}')
-    shutil.copyfile(source, dest, follow_symlinks=False)
+    if stat.S_ISDIR(kind):
+        dest.mkdir(exist_ok=True)
+    elif stat.S_ISREG(kind) and owner.st_nlink > 1:
+        first = links.setdefault((owner.st_dev, owner.st_ino), dest)
+        if first != dest:
+            os.link(first, dest)
+            return
+        shutil.copyfile(source, dest)
+    else:
+        shutil.copyfile(source, dest, follow_symlinks=False)
     os.chown(dest, owner.st_uid, owner.st_gid, follow_symlinks=False)
     shutil.copystat(source, dest, follow_symlinks=False)
+    if member.parts[0] == 'usr':
+        TREE['check'](dest, member, record)
 
 
 def write(root, path, body, mode=0o644):
@@ -268,16 +305,16 @@ def check_linkage(root, *programs, library_path=None):
 
 
 def recovery_sources(packages, system=Path('/')):
-    for member in recovery_members(packages):
-        source = system / member
-        if kiosk_member(member) and (source.exists() or source.is_symlink()):
-            yield member
-    for name in DESKTOP_PATHS:
-        source = system / name
-        yield Path(name)
-        if source.is_dir() and not source.is_symlink():
-            for member in source.rglob('*'):
-                yield member.relative_to(system)
+    database = system/'var/lib/pacman/local'
+    desktop, = database.glob('enzimos-desktop-runtime-[0-9]*')
+    return recovery_members(packages, desktop)
+
+
+RESTORE = ('/usr/bin/restic', '/usr/bin/cryptsetup', '/usr/bin/btrfs',
+           '/usr/lib/enzimos-recovery/enzimos-recovery-backup',
+           '/usr/lib/enzimos-recovery/enzimos-recovery-helper',
+           '/usr/lib/enzimos-recovery/enzimos-recovery-cli',
+           '/usr/lib/enzimos-recovery/enzimos-recovery-auth')
 
 
 HOST_TOOLS = (
@@ -291,11 +328,12 @@ def input_manifest(inventory, publisher, secure, system=Path('/')):
     packages = list(recovery_packages(system/'var/lib/pacman/local'))
     members = sha256()
     kernels = {}
-    for member in sorted(set(recovery_sources(packages, system))):
+    sources = recovery_sources(packages, system)
+    desktop, = (system/'var/lib/pacman/local').glob('enzimos-desktop-runtime-[0-9]*')
+    packages.append(desktop)
+    for member in sorted(sources):
         source = system / member
         info = source.lstat()
-        if stat.S_ISDIR(info.st_mode):
-            continue
         row = (str(member), info.st_ino, info.st_mode, info.st_uid, info.st_gid,
                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
         members.update(json.dumps(row).encode() + b'\n')
@@ -303,11 +341,11 @@ def input_manifest(inventory, publisher, secure, system=Path('/')):
             kernels[str(member)] = digest(source)
     return {
         'inventory': inventory,
-        'packages': {entry.name: digest(entry/'files') for entry in packages},
+        'packages': {entry.name: (digest(entry/'files'), digest(entry/'mtree')) for entry in packages},
         'members': members.hexdigest(),
         'kernels': kernels,
         'templates': {name: digest(DATA/name) for name in (
-            *TEMPLATE, 'build-from-system.py', 'recovery-initrd-compress',
+            *TEMPLATE, 'package_tree.py', 'build-from-system.py', 'recovery-initrd-compress',
         )},
         'publisher': digest(publisher),
         'owner_boot': digest(secure) if secure.is_file() else None,
@@ -332,8 +370,9 @@ def publication_matches(receipt, inputs, slot):
 
 def build(root, output, published, receipt):
     root.mkdir(mode=0o755)
-    for member in recovery_sources(recovery_packages()):
-        copy_member(root, member)
+    links = {}
+    for member, record in sorted(recovery_sources(recovery_packages()).items()):
+        copy_member(root, member, record, links)
     # Limit vendor enablement to the units in this kiosk's explicit configuration.
     for path in (root/'usr/lib/systemd/system').iterdir():
         if path.is_dir() and not path.is_symlink() and path.name.endswith(('.wants', '.requires')):
@@ -373,7 +412,7 @@ def build(root, output, published, receipt):
     run('systemd-sysusers', '--root', root)
     run('systemd-hwdb', '--root', root, '--usr', 'update')
     compositor = '/usr/lib/enzimos-recovery-compositor'
-    check_linkage(root, '/usr/bin/greetd')
+    check_linkage(root, '/usr/bin/greetd', *RESTORE)
     check_linkage(root, f'{compositor}/hyprland-current-build/enzimos-hyprland',
                   '/usr/bin/enzimos-recovery', library_path=f'{compositor}/prefix/lib')
     kernels = [path for path in (root/'usr/lib/modules').iterdir()

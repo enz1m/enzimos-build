@@ -1,20 +1,21 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-recovery-env
 pkgver=0.1.0
-pkgrel=28
+pkgrel=29
 pkgdesc='Build and publish the independent enzimOS recovery system'
 arch=('x86_64')
 license=('MIT')
 depends=('enzimos-native-runtime>=0.2.1-45' 'enzimos-recovery-tools>=0.2.0-13'
          'enzimos-desktop-runtime' 'enzimos-native-policy' 'enzimos-updates-runtime' 'greetd-enzimos'
          'squashfs-tools' 'python' 'linux' 'mkinitcpio' 'plymouth' 'cifs-utils')
-source=('build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
+source=('package_tree.py' 'build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
         'recovery-env-prepare' 'enzimos-recovery-env-root.service'
         'enzimos-recovery-env-prepare.service' 'enzimos-recovery-env-publish.service'
         '90-enzimos-recovery-env.hook' 'enzimos-recovery-env.conf'
         'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc' 'recovery-initrd-compress')
 sha256sums=(
-  '4910cdef516e0c7eef3c390793e3d5baf4bc6faa56f219c918f75259ba458cf5'
+  'd06884a3974c65603b9b05738d7eeef3132db609329685ed4a0e743f52482c10'
+  'bd7210d9ce2a6d057915a6c45f2f5da7a1b4ad1f783b8354f6a313feaf8684f8'
   '931226490185a5200b1115a29f2e4fe15f4b7b01ffce5ddf15724ec7aba3912d'
   '646e34e30cd0947ab8aa231d45e743fd3895e75d4d6434b9af932721eee72d57'
   '2ef1ffb215b25d4d54c79813b9286b4e157e744c7cb0dce463a8194b4a8e4ff4'
@@ -34,6 +35,7 @@ package() {
   install -Dm644 "$startdir/../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   local data="$pkgdir/usr/lib/enzimos/recovery-env"
   install -Dm755 "$srcdir/build-from-system.py" "$data/build-from-system.py"
+  install -Dm644 "$srcdir/package_tree.py" "$data/package_tree.py"
   install -Dm755 "$srcdir/recovery-initrd-compress" "$data/recovery-initrd-compress"
   install -Dm755 "$srcdir/recovery-env-publish" "$pkgdir/usr/lib/enzimos/recovery-env-publish"
   install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
