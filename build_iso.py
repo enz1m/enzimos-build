@@ -84,11 +84,11 @@ INSIDE = Path('/work')
 MINIMUM_COMPONENTS = {
     'enzimos-desktop-runtime': '0.1.0-85',
     'enzimos-native-policy': '0.1.0-244',
-    'enzimos-recovery-env': '0.1.0-28',
+    'enzimos-recovery-env': '0.1.0-29',
     'enzimos-native-runtime': '0.2.1-75',
 }
-MINIMUM_INSTALLER = '0.2.3-33'
-MINIMUM_LAYOUT = '0.1.0-44'
+MINIMUM_INSTALLER = '0.2.3-34'
+MINIMUM_LAYOUT = '0.1.0-45'
 INSTALLER_RECEIPT = 'usr/share/enzimos/rust-candidates/installer/build.json'
 LAYOUT_REVISIONS = 'usr/share/enzimos-iso/runtime-layout/source-revisions.json'
 PACKAGES_RECEIPT = 'usr/share/enzimos/rust-candidates/packages/build.json'
