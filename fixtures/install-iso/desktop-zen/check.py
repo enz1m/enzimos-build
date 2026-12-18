@@ -36,7 +36,10 @@ wait('greeter missing',lambda:alive('enzimos-greeter','greeter'))
 print('ENZIMOS_DESKTOP_GREETER_UP',flush=True)
 wait('desktop login missing',lambda:alive('enzimos-shell','admin'),limit=180)
 print('ENZIMOS_DESKTOP_SESSION_UP',flush=True)
-wait('polkit agent missing',lambda:alive('enzimos-polkit-agent','admin'))
+for dialog in ('enzimos-polkit-agent', 'enzimos-network-secrets'):
+    service = dialog + '-service'
+    wait(service + ' missing', lambda: alive(service, 'admin'))
+    assert not alive(dialog, 'admin'), dialog + ' opened without a request'
 wait('wallpaper missing',lambda:alive('enzimos-wallpaper','admin'))
 instances=list(Path('/run/user/1000/hypr').glob('*'))
 assert len(instances)==1
@@ -53,9 +56,12 @@ status='/home/admin/.local/state/enzimos/auth-fixture-status'
 command=f"pkexec /usr/bin/true; printf '%s\\n' \"$?\" > {status}"
 ctl('dispatch','hl.dsp.exec_cmd('+json.dumps(command)+')')
 wait('polkit dialog missing',lambda:'dev.enzim.Authentication' in ctl('-j','clients'))
+assert alive('enzimos-polkit-agent', 'admin')
 print('ENZIMOS_DESKTOP_AUTH_UP',flush=True)
 wait('polkit approval missing',lambda:Path(status).exists() and Path(status).stat().st_size>0,limit=150)
 assert Path(status).read_text().strip()=='0'
+wait('authentication dialog did not exit', lambda: not alive('enzimos-polkit-agent', 'admin'))
+assert alive('enzimos-polkit-agent-service', 'admin')
 print('ENZIMOS_DESKTOP_AUTH_PASS',flush=True)
 # Environment inherited by systemd/D-Bus activation must target this compositor.
 env=subprocess.check_output(['runuser','-u','admin','--','env','XDG_RUNTIME_DIR=/run/user/1000','DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus','systemctl','--user','show-environment'],text=True)
