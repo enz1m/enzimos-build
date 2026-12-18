@@ -56,8 +56,12 @@ def read_archive(path):
     # Only the current header is needed. Older Python versions lack the stream option.
     options = {'stream': True} if sys.version_info >= (3, 13) else {}
     with tarfile.open(path, 'r|*', **options) as archive:
+        seen = set()
         for member in archive:
             name = member.name.removeprefix('./')
+            if name in seen or name != str(Path(name)) or name.startswith('/') or '..' in Path(name).parts:
+                raise Invalid(f'duplicate or unsafe package path: {name}')
+            seen.add(name)
             if member.isdir():
                 continue
             if member.issym():

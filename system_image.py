@@ -72,6 +72,7 @@ def build(work, components, *, repo_key, repo_fingerprint, arch, cohort, verific
             raise Invalid(f'enzimOS package changed after verification: {path.name}')
         paths.append(path)
         expected[record.get('name', name)] = record['version']
+    archives = {f"{name}-{version}": path for (name, version), path in zip(expected.items(), paths, strict=True)}
     paths.sort(key=lambda path: not path.name.startswith('pacman-'))
     config = work / 'pacman.conf'
     config.write_text('[options]\nArchitecture = x86_64\nSigLevel = Required TrustedOnly\n'
@@ -110,21 +111,23 @@ def build(work, components, *, repo_key, repo_fingerprint, arch, cohort, verific
                                 for marker in ('error:', 'ERROR:')):
         raise Invalid(f'package transaction failed: {work / "pacman.log"}')
     apply_package_defaults(work / 'root')
-    seal(work, expected, fast=fast)
+    seal(work, expected, archives, fast=fast)
 
 
 def apply_package_defaults(root):
     # The image transaction masks the package-config hook, so apply its
     # defaults here, as upgrades get them from the hook.
     script = root / 'usr/share/libalpm/scripts/enzimos-retain-package-config'
-    if script.is_file() and not script.is_symlink():
-        steps = runpy.run_path(str(script), run_name='enzimos_image')
-        for name in ('apply_mdns_default', 'apply_sane_default'):
-            if name in steps:
-                steps[name](root)
+    if not script.is_file() or script.is_symlink():
+        raise Invalid('missing package defaults script')
+    steps = runpy.run_path(str(script), run_name='enzimos_image')
+    for name in ('apply_mdns_default', 'apply_sane_default'):
+        if not callable(steps.get(name)):
+            raise Invalid(f'missing package default: {name}')
+        steps[name](root)
 
 
-def seal(work, expected, *, fast=False):
+def seal(work, expected, archives, *, fast=False):
     root = work / 'root'
     config = work / 'pacman.conf'
     # The chroot transaction covers /proc with a mount while merging filesystem.
@@ -164,3 +167,5 @@ def seal(work, expected, *, fast=False):
         subprocess.run(['mksquashfs', root, work / 'live.sfs', '-noappend', '-comp', 'zstd',
                         '-Xcompression-level', '3' if fast else '15', '-b', '1M', '-processors', '8', '-mem', '512M'],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
+    from image_integrity import verify_seal
+    verify_seal(work, expected, archives)

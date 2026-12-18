@@ -44,14 +44,16 @@ class SystemImageTest(unittest.TestCase):
     def test_applies_the_masked_hook_hostname_default_to_the_image_root(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            apply_package_defaults(root)
+            with self.assertRaises(Invalid):
+                apply_package_defaults(root)
             script = root / 'usr/share/libalpm/scripts/enzimos-retain-package-config'
             script.parent.mkdir(parents=True)
             script.write_text("def apply_mdns_default(root):\n"
                               "    (root / 'applied').write_text(str(root))\n"
                               "if __name__ == '__main__':\n"
                               "    raise SystemExit('hook main must not run')\n")
-            apply_package_defaults(root)
+            with self.assertRaises(Invalid):
+                apply_package_defaults(root)
             self.assertEqual((root / 'applied').read_text(), str(root))
             script.write_text("def apply_mdns_default(root):\n"
                               "    (root / 'mdns').touch()\n"

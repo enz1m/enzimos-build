@@ -837,6 +837,11 @@ def build(assembly, cohort, policy_build, keyring, trust_lock, output, label, de
         args[args.index('--bind')] = '--ro-bind'
         run_command(args, out, 'limine-bios-install', 60)
         if not 0 < iso.stat().st_size <= MAX_ISO:raise Invalid('ISO size bound')
+        if system_image is not None:
+            from image_integrity import verify_media
+            verify_media(iso, system_image)
+        with iso.open('rb') as stream:
+            os.fsync(stream.fileno())
         final = out/f'enzimos-{label}-x86_64.iso';iso.rename(final)
         report.update(status='PASS-install-iso-built', iso=str(final), iso_bytes=final.stat().st_size, iso_sha256=digest(final), manifest=manifest,
                       live_initrd_sha256=digest(initrd), live_squashfs_sha256=digest(live['squashfs']), host_resource_policy=resources, checked_at=datetime.now(timezone.utc).isoformat())
