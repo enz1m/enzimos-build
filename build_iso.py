@@ -277,18 +277,49 @@ def host(args):
     if os.waitstatus_to_exitcode(status):
         raise SystemExit('the ISO build failed; logs are in ' + str(work / 'logs'))
     result = json.loads((work / 'result.json').read_text())
-    iso = work / result['iso']
-    final = output / iso.name
-    shutil.copyfile(iso, final)
-    (output / (iso.name + '.sha256')).write_text(f"{result['iso_sha256']}  {iso.name}\n")
-    shutil.copyfile(work / 'result.json', output / (iso.name.removesuffix('.iso') + '.json'))
-    shutil.copyfile(iso.with_name('build.json'), output / 'build.json')
+    publish(work, output, result)
+
+
+def sync_directory(path):
+    fd = os.open(path, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def publish(work, output, result):
+    iso = work/result['iso']
     owner = os.environ.get('SUDO_UID'), os.environ.get('SUDO_GID')
-    if all(owner):
-        for path in output.iterdir():
-            if path.name.startswith(iso.name.removesuffix('.iso')) or path.name == 'build.json':
+    fresh = not any(output.iterdir())
+    parent = output.parent if fresh else output
+    with tempfile.TemporaryDirectory(dir=parent, prefix='.media-') as name:
+        stage = Path(name)
+        image = stage/iso.name
+        shutil.copyfile(iso, image)
+        shutil.copyfile(work/'result.json', stage/(iso.stem + '.json'))
+        shutil.copyfile(iso.with_name('build.json'), stage/'build.json')
+        checksum = stage/(iso.name + '.sha256')
+        checksum.write_text(f"{result['iso_sha256']}  {iso.name}\n")
+        for path in stage.iterdir():
+            if all(owner):
                 os.chown(path, int(owner[0]), int(owner[1]))
-    log(f'ISO: {final}')
+            with path.open('rb') as stream:
+                os.fsync(stream.fileno())
+        if image.stat().st_size != result['iso_bytes'] or sha256(image) != result['iso_sha256']:
+            raise ValueError('destination ISO verification failed')
+        if fresh:
+            stage.chmod(0o755)
+            if all(owner):
+                os.chown(stage, int(owner[0]), int(owner[1]))
+            sync_directory(stage)
+            stage.replace(output)
+        else:
+            # The default work cache lives inside output. Publish the ISO last.
+            for path in sorted(stage.iterdir(), key=lambda p: p == image):
+                path.replace(output/path.name)
+        sync_directory(parent)
+    log(f'ISO: {output/iso.name}')
     log(f"SHA-256: {result['iso_sha256']}")
 
 
