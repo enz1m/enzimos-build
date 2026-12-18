@@ -74,7 +74,7 @@ COMPONENTS = (
     'enzimos-desktop-runtime', 'enzimos-iso-runtime-layout', 'pacman',
 )
 CUPS_PACKAGES = ('cups', 'libcups')
-# Hardware drivers are downloaded after installation, so the media carry none of them.
+LAPIS_FINGERPRINT = ('libfprint-tod-enzimos', 'enzimos-driver-fpmcu-tod')
 OPTIONAL_COMPONENTS = ('enzimos-xdg-desktop-portal-hyprland', *CUPS_PACKAGES)
 BUILDER = 'enzimos-builder'
 INSIDE = Path('/work')
@@ -263,7 +263,7 @@ def host(args):
     root = prepare_root(work, args.arch_mirror)
     options = json.dumps({'label': args.label, 'arch_mirror': args.arch_mirror, 'enzimos_url': args.enzimos_url,
                           'fast': args.fast, 'no_flatpak': args.no_flatpak, 'secure_key': bool(args.secure_key),
-                          'secure_shim': bool(args.secure_shim)})
+                          'secure_shim': bool(args.secure_shim), 'lapis_fingerprint': args.lapis_fingerprint})
     child = os.fork()
     if child == 0:
         try:
@@ -391,7 +391,11 @@ def parse_db(path):
     return packages
 
 
-def enzimos_packages(work, base_url):
+def required_components(*, lapis_fingerprint=False):
+    return COMPONENTS + (LAPIS_FINGERPRINT if lapis_fingerprint else ())
+
+
+def enzimos_packages(work, base_url, *, lapis_fingerprint=False):
     """Download the newest signed enzimOS packages named in COMPONENTS."""
     target = work / 'enzimos'
     target.mkdir(exist_ok=True)
@@ -405,7 +409,7 @@ def enzimos_packages(work, base_url):
         databases[repository] = (url, parse_db(db))
     sys.path.insert(0, str(HERE))
     chosen = {}
-    for role in COMPONENTS + OPTIONAL_COMPONENTS:
+    for role in required_components(lapis_fingerprint=lapis_fingerprint) + OPTIONAL_COMPONENTS:
         best = None
         for url, packages in databases.values():
             if role in packages and (best is None or vercmp(packages[role]['version'], best[1]['version']) > 0):
@@ -620,7 +624,8 @@ def prepare_system_image(work, components, *, fast=False):
 def inside(options):
     work = INSIDE
     options = json.loads(options)
-    components = enzimos_packages(work, options['enzimos_url'])
+    components = enzimos_packages(work, options['enzimos_url'],
+                                  lapis_fingerprint=options.get('lapis_fingerprint', False))
     resolve_arch(work, options['arch_mirror'], requested_packages(components))
     for name in ('flathub.flatpakrepo',):
         fetch(FLATHUB_DESCRIPTOR, work / name)
@@ -719,6 +724,8 @@ def main():
     parser.add_argument('--arch-mirror', default=ARCH_MIRROR, help='Arch Linux mirror base URL')
     parser.add_argument('--enzimos-url', default=ENZIMOS_URL, help='enzimOS package server')
     parser.add_argument('--fast', action='store_true', help='quick compression for test images')
+    parser.add_argument('--lapis-fingerprint', action='store_true',
+                        help='preinstall the Google USB fingerprint driver in a lapis-only system image')
     parser.add_argument('--no-flatpak', action='store_true', help='leave out the offline Flatpak apps')
     parser.add_argument('--secure-key', type=Path, help='owner Secure Boot signing key (PEM)')
     parser.add_argument('--secure-certificate', type=Path, help='owner Secure Boot certificate (PEM)')

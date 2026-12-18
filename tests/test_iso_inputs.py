@@ -30,3 +30,9 @@ class IsoInputTests(unittest.TestCase):
                     staged = packages / ('package' + suffix)
                     self.assertEqual(staged.read_bytes(), data + suffix.encode())
                     self.assertTrue(staged.samefile(cache / staged.name))
+
+    def test_only_lapis_media_require_the_fingerprint_plugin_and_loader(self):
+        pair = {'libfprint-tod-enzimos', 'enzimos-driver-fpmcu-tod'}
+        generic = set(build_iso.required_components())
+        self.assertTrue(pair.isdisjoint(generic | set(build_iso.OPTIONAL_COMPONENTS)))
+        self.assertEqual(set(build_iso.required_components(lapis_fingerprint=True)), generic | pair)
