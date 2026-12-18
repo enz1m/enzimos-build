@@ -68,7 +68,10 @@ print('ENZIMOS_PARITY_PROVIDERS_PASS', flush=True)
 wait('native greeter', lambda: alive('enzimos-greeter', 'greeter'))
 print('ENZIMOS_PARITY_GREETER_READY', flush=True)
 wait('real account login', lambda: alive('enzimos-shell', 'admin'), seconds=600)
-wait('polkit agent', lambda: alive('enzimos-polkit-agent', 'admin'))
+for dialog in ('enzimos-polkit-agent', 'enzimos-network-secrets'):
+    service = dialog + '-service'
+    wait(service + ' missing', lambda: alive(service, 'admin'))
+    assert not alive(dialog, 'admin'), dialog + ' opened without a request'
 time.sleep(8)
 manager = user(['systemctl', '--user', 'show-environment'])
 for setting in ['XMODIFIERS=@im=fcitx', 'QT_IM_MODULE=fcitx', 'SDL_IM_MODULE=fcitx']:
