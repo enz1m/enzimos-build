@@ -47,6 +47,7 @@ def unpack(package, destination):
                 raise Invalid(f'desktop payload crosses a symbolic link: {name}')
             if member.isdir() and (member.mode == 0o755 or (name.rstrip('/') == 'etc/sudoers.d' and member.mode == 0o750)):
                 target.mkdir(parents=True, exist_ok=True)
+                target.chmod(member.mode)
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             if member.issym():
@@ -56,6 +57,12 @@ def unpack(package, destination):
                     if not resolved.startswith(('etc/', 'usr/')):
                         raise Invalid(f'escaping desktop package link: {name}')
                 target.symlink_to(link)
+            elif member.islnk():
+                source = destination/member.linkname
+                if (member.linkname not in files or source.is_symlink() or not source.is_file()
+                        or source.stat().st_mode & 0o7777 != member.mode):
+                    raise Invalid(f'invalid desktop hardlink: {name}')
+                os.link(source, target)
             elif member.isfile() and member.mode in (0o440, 0o644, 0o755):
                 with archive.extractfile(member) as source, target.open('xb') as output:
                     shutil.copyfileobj(source, output)

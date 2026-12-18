@@ -641,6 +641,8 @@ def assemble(options):
     packages = {name: Path(record['path']) for name, record in components.items()}
     desktop_package = packages.pop('enzimos-desktop-runtime')
     layout = extract_data(packages.pop('enzimos-iso-runtime-layout'), build / 'runtime-layout', 'runtime-layout')
+    from stage_runtime_layout import verify
+    verify(layout)
     packages.pop('enzimos-recovery-env')
     log('writing component reports from the published packages')
     iso_reports.require_rolling_update_client(packages['enzimos-updates'])

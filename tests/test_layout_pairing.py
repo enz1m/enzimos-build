@@ -7,7 +7,7 @@ import unittest
 
 from build_iso import INSTALLER_RECEIPT, LAYOUT_REVISIONS, PACKAGES_RECEIPT, require_paired_layout
 
-from stage_runtime_layout import git, stage
+from stage_runtime_layout import git, stage, verify, REQUIRED
 
 def package(directory, name, member, body):
     root = directory / name
@@ -42,19 +42,26 @@ class LayoutPairingTest(unittest.TestCase):
             source = self.directory / name
             source.mkdir()
             git(source, 'init', '-q')
+            for rel in REQUIRED:
+                (source/rel).parent.mkdir(parents=True, exist_ok=True)
+                (source/rel).write_text(name + rel)
+            git(source, 'add', 'packaging')
             (source / 'payload').write_text(name)
             git(source, 'add', 'payload')
             git(source, '-c', 'user.name=Layout Test', '-c', 'user.email=test@example.invalid',
                 '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture payload')
             previous = layout / name
             previous.mkdir()
-            (previous / 'payload').write_text('previous payload')
+            (previous/'packaging/rust').mkdir(parents=True)
+            (previous/REQUIRED[0]).write_text('old')
+            (previous/REQUIRED[1]).hardlink_to(previous/REQUIRED[0])
             sources.append(source)
             revisions.append(git(source, 'rev-parse', 'HEAD'))
 
         stage(layout, *sources)
         for source in sources:
-            self.assertEqual((layout / source.name / 'payload').read_text(), source.name)
+            for rel in REQUIRED:
+                self.assertEqual((layout/source.name/rel).read_text(), source.name + rel)
         archive = self.directory / 'rebuilt.pkg.tar.zst'
         subprocess.run(['bsdtar', '-cf', archive, '--zstd', '-C', self.directory / 'stage', 'usr'], check=True)
         installer = package(self.directory, 'rebuilt-installer', INSTALLER_RECEIPT,
@@ -72,6 +79,10 @@ class LayoutPairingTest(unittest.TestCase):
             source = self.directory / name
             (source / 'live').mkdir(parents=True)
             git(source, 'init', '-q')
+            for rel in REQUIRED:
+                (source/rel).parent.mkdir(parents=True, exist_ok=True)
+                (source/rel).write_text(name + rel)
+            git(source, 'add', 'packaging')
             for relative, body in (('live/known.sh', 'current'), ('live/added.sh', 'new'), ('other/extra', 'x')):
                 (source / relative).parent.mkdir(exist_ok=True)
                 (source / relative).write_text(body)
@@ -90,7 +101,10 @@ class LayoutPairingTest(unittest.TestCase):
         self.assertEqual((installer / 'live/added.sh').stat().st_mode & 0o777, 0o755)
         self.assertEqual((installer / 'live/known.sh').stat().st_mode & 0o777, 0o644)
         self.assertFalse((installer / 'other/extra').exists())
-        self.assertEqual((packages / 'live/known.sh').read_text(), 'current')
+        self.assertFalse((packages/'live/known.sh').exists())
+        (installer/'live/known.sh').chmod(0o600)
+        with self.assertRaisesRegex(ValueError, 'Git payload'):
+            verify(layout)
         self.assertFalse((packages / 'live/added.sh').exists())
 
     def test_staged_layout_follows_renamed_runtime_files(self):
@@ -102,6 +116,10 @@ class LayoutPairingTest(unittest.TestCase):
             source = self.directory / name
             (source / 'live').mkdir(parents=True)
             git(source, 'init', '-q')
+            for rel in REQUIRED:
+                (source/rel).parent.mkdir(parents=True, exist_ok=True)
+                (source/rel).write_text(name + rel)
+            git(source, 'add', 'packaging')
             (source / 'live/known.sh').write_text('current')
             if name == 'enzimos-packages':
                 (source / 'packaging/rust/root').mkdir(parents=True)
