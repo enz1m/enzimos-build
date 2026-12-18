@@ -9,6 +9,12 @@ from build_iso import INSTALLER_RECEIPT, LAYOUT_REVISIONS, PACKAGES_RECEIPT, req
 
 from stage_runtime_layout import git, stage, verify, REQUIRED
 
+def fixture_inputs(name):
+    if name == 'enzimos-installer':
+        return REQUIRED + tuple('packaging/rust/live/ui-' + part for part in ('install', 'network', 'partition'))
+    return REQUIRED
+
+
 def package(directory, name, member, body):
     root = directory / name
     (root / member).parent.mkdir(parents=True)
@@ -42,7 +48,7 @@ class LayoutPairingTest(unittest.TestCase):
             source = self.directory / name
             source.mkdir()
             git(source, 'init', '-q')
-            for rel in REQUIRED:
+            for rel in fixture_inputs(name):
                 (source/rel).parent.mkdir(parents=True, exist_ok=True)
                 (source/rel).write_text(name + rel)
             git(source, 'add', 'packaging')
@@ -79,7 +85,7 @@ class LayoutPairingTest(unittest.TestCase):
             source = self.directory / name
             (source / 'live').mkdir(parents=True)
             git(source, 'init', '-q')
-            for rel in REQUIRED:
+            for rel in fixture_inputs(name):
                 (source/rel).parent.mkdir(parents=True, exist_ok=True)
                 (source/rel).write_text(name + rel)
             git(source, 'add', 'packaging')
@@ -106,6 +112,10 @@ class LayoutPairingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Git payload'):
             verify(layout)
         self.assertFalse((packages / 'live/added.sh').exists())
+        wrapper = installer / 'packaging/rust/live/ui-partition'
+        wrapper.unlink()
+        with self.assertRaisesRegex(ValueError, 'missing layout input'):
+            verify(layout)
 
     def test_staged_layout_follows_renamed_runtime_files(self):
         layout = self.directory / 'stage' / Path(LAYOUT_REVISIONS).parent
@@ -116,7 +126,7 @@ class LayoutPairingTest(unittest.TestCase):
             source = self.directory / name
             (source / 'live').mkdir(parents=True)
             git(source, 'init', '-q')
-            for rel in REQUIRED:
+            for rel in fixture_inputs(name):
                 (source/rel).parent.mkdir(parents=True, exist_ok=True)
                 (source/rel).write_text(name + rel)
             git(source, 'add', 'packaging')

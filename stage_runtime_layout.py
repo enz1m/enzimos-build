@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from rust_installer_payload import WRAPPERS
 
 
 def git(source, *arguments):
@@ -22,6 +23,12 @@ COMPLETE_DIRECTORIES = {'enzimos-installer': ('live',), 'enzimos-packages': ('pa
 
 
 REQUIRED = ('packaging/rust/PKGBUILD.in', 'packaging/rust/runtime.json')
+
+
+def required_inputs(name):
+    if name == 'enzimos-installer':
+        return REQUIRED + tuple('packaging/rust/live/' + Path(path).stem for path in sorted(WRAPPERS))
+    return REQUIRED
 
 
 def replace(path, body, mode):
@@ -49,7 +56,7 @@ def verify(layout):
             if not path.is_file() or info.st_nlink != 1:
                 raise ValueError(f'invalid layout file: {path}')
             actual[str(path.relative_to(layout))] = [info.st_mode & 0o7777, hashlib.sha256(path.read_bytes()).hexdigest()]
-        for required in REQUIRED:
+        for required in required_inputs(name):
             if f'{name}/{required}' not in actual:
                 raise ValueError(f'missing layout input: {name}/{required}')
     if actual != receipt['payload']:
@@ -74,7 +81,7 @@ def stage(layout, installer, packages):
             else:
                 path.unlink()
         revision = git(source, 'rev-parse', 'HEAD')
-        rows = git(source, 'ls-tree', '-rz', revision, '--', *REQUIRED, *COMPLETE_DIRECTORIES[name])
+        rows = git(source, 'ls-tree', '-rz', revision, '--', *required_inputs(name), *COMPLETE_DIRECTORIES[name])
         for row in rows.split(chr(0)):
             if not row:
                 continue
