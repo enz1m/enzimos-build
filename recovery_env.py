@@ -53,7 +53,7 @@ ENV_FILES = {
     'greetd.toml': ('etc/greetd/config.toml', 0o644),
     'terminalrc': ('usr/lib/enzimos-recovery/terminalrc', 0o644),
 }
-PKGINFO = re.compile(r'^(pkgname|pkgver|depend|provides) = (.+)$', re.M)
+PKGINFO = re.compile(r'^(pkgname|pkgver|arch|depend|provides) = (.+)$', re.M)
 
 
 def env_source(name):
@@ -67,41 +67,87 @@ def bare(relation):
     return re.split(r'[<>=]', relation, maxsplit=1)[0]
 
 
-def index(folders):
-    """name -> (archive, depends); provided names map to the providing package.
-    A later folder's package replaces an earlier one of the same name (the
-    enzimOS builds of greetd and the portal replace Arch's)."""
+def read_lock(path, keyring):
+    subprocess.run(['gpgv', '--keyring', Path(keyring).resolve(strict=True), str(path)+'.sig', path], check=True)
+    lock = json.loads(path.read_text())
+    if lock['arch'] != 'x86_64' or not lock['packages']:
+        raise Invalid('expected a nonempty x86_64 recovery lock')
+    return lock
+
+
+def index(folders, lock):
     packages, provided = {}, {}
-    for folder in folders:
-        for archive in sorted(Path(folder).glob('*.pkg.tar.zst')):
-            with tarfile.open(archive, 'r|zst') as t:
-                for member in t:
-                    if member.name == '.PKGINFO':
-                        info = t.extractfile(member).read().decode()
-                        break
-                else:
-                    raise Invalid(f'{archive.name} has no .PKGINFO')
-            fields = PKGINFO.findall(info)
-            name = next(v for k, v in fields if k == 'pkgname')
-            packages[name] = (archive, [bare(v) for k, v in fields if k == 'depend'])
-            for k, v in fields:
-                if k == 'provides':
-                    provided.setdefault(bare(v), name)
+    for row in lock['packages']:
+        filename = row['filename']
+        if not re.fullmatch(r'[A-Za-z0-9@._+:-]+[.]pkg[.]tar[.]zst', filename):
+            raise Invalid(f'invalid locked archive: {filename}')
+        matches = [Path(folder)/filename for folder in folders if (Path(folder)/filename).is_file()]
+        if len(matches) != 1 or sha(matches[0]) != row['sha256']:
+            raise Invalid(f'missing, ambiguous or changed archive: {filename}')
+        archive, = matches
+        with tarfile.open(archive, 'r|zst') as stream:
+            info, = [stream.extractfile(m).read().decode() for m in stream if m.name == '.PKGINFO']
+        fields = PKGINFO.findall(info)
+        name, = [v for k, v in fields if k == 'pkgname']
+        version, = [v for k, v in fields if k == 'pkgver']
+        arch, = [v for k, v in fields if k == 'arch']
+        if name in packages or arch not in ('any', 'x86_64'):
+            raise Invalid(f'duplicate or foreign package: {name}')
+        packages[name] = archive.absolute(), [v for k, v in fields if k == 'depend'], version
+        for key, alias in fields:
+            if key == 'provides':
+                provided.setdefault(bare(alias), {})[name] = alias.partition('=')[2]
     return packages, provided
 
 
-def closure(packages, provided, roots):
+def closure(packages, provided, roots, providers):
+    from build_iso import vercmp
     chosen, queue = set(), list(roots)
     while queue:
-        wanted = queue.pop()
-        name = wanted if wanted in packages else provided.get(wanted)
-        if name is None:
-            raise Invalid(f'nothing provides {wanted}')
+        relation = queue.pop()
+        wanted = bare(relation)
+        if wanted in packages:
+            name = wanted
+            version = packages[name][2]
+        else:
+            candidates = provided.get(wanted, {})
+            name = providers.get(wanted)
+            if name is None and len(candidates) == 1:
+                name, = candidates
+            if name not in candidates:
+                raise Invalid(f'missing or ambiguous provider: {wanted}')
+            version = candidates[name]
+        if wanted != relation:
+            constraint = re.fullmatch(r'(>=|<=|=|<|>)(.+)', relation[len(wanted):])
+            if not version or not constraint:
+                raise Invalid(f'unversioned provider for {relation}')
+            result = vercmp(version, constraint[2])
+            if not {'>=': result >= 0, '<=': result <= 0, '=': result == 0,
+                    '<': result < 0, '>': result > 0}[constraint[1]]:
+                raise Invalid(f'{name} does not satisfy {relation}')
         if name in chosen or EXCLUDE.match(name):
             continue
         chosen.add(name)
         queue.extend(packages[name][1])
     return sorted(chosen)
+
+
+def check_ownership(archives):
+    paths = {}
+    for archive in archives:
+        with tarfile.open(archive, 'r|zst') as stream:
+            for member in stream:
+                name = member.name.removeprefix('./')
+                if name in ('.PKGINFO', '.BUILDINFO', '.MTREE', '.INSTALL', '.CHANGELOG'):
+                    continue
+                path = Path(name)
+                if (not path.parts or path.is_absolute() or '..' in path.parts
+                        or (path in paths and not (member.isdir() and paths[path]))):
+                    raise Invalid(f'duplicate or unsafe recovery path: {name}')
+                paths[path] = member.isdir()
+    for path in paths:
+        if any(not paths.get(parent, True) for parent in path.parents):
+            raise Invalid(f'non-directory recovery parent: {path}')
 
 
 def sha(path):
@@ -185,16 +231,18 @@ package() {{
     return built
 
 
-def build(package_folders, desktop, output, fast=False, recovery_build=None, release=1):
+def build(package_folders, desktop, output, fast=False, recovery_build=None, release=1, *, lock, keyring):
     if type(release) is not int or release < 1:
         raise Invalid('positive recovery environment release required')
     if shutil.disk_usage(Path(output).absolute().parent).free < FREE_FLOOR + 6 * 1024**3:
         raise Invalid('insufficient scratch headroom')
     output = new_output(output)
-    packages, provided = index(package_folders)
+    plan = read_lock(lock, keyring)
+    packages, provided = index(package_folders, plan)
     declared = COMPOSITOR.search((RECOVERY_UI/'package/compositor/PKGBUILD.in').read_text())
-    compositor = [bare(d.strip("'")) for d in declared.group(1).split()] if declared else []
-    names = closure(packages, provided, ROOTS + compositor + EXTRA_COMPOSITOR)
+    compositor = [d.strip("'") for d in declared.group(1).split()] if declared else []
+    names = closure(packages, provided, ROOTS + compositor + EXTRA_COMPOSITOR, plan['providers'])
+    check_ownership(packages[name][0] for name in names)
     work = output/'env'
     work.mkdir()
     (work/'packages.txt').write_text(''.join(str(packages[n][0]) + '\n' for n in names))
@@ -240,9 +288,11 @@ done < /work/packages.txt
         built = Path(recovery_build).resolve(strict=True)
         for name, rel in (('enzimos-recovery', 'usr/bin/enzimos-recovery'),
                           ('enzimos-recovery-backup', 'usr/lib/enzimos-recovery/enzimos-recovery-backup')):
-            if (built/name).is_file():
-                shutil.copyfile(built/name, root/rel)
-                (root/rel).chmod(0o755)
+            if not (built/name).is_file() or (built/name).is_symlink():
+                raise Invalid(f'incomplete recovery override: {name}')
+            (root/rel).unlink(missing_ok=True)
+            shutil.copyfile(built/name, root/rel)
+            (root/rel).chmod(0o755)
     # Restoring a backup is authorized by the backup's own password, so the
     # kiosk may run the backup tool; only in this environment.
     rule = root/'etc/sudoers.d/enzimos-recovery-backup'
@@ -282,6 +332,16 @@ done < /work/packages.txt
     kver = modules[0].name
     run_command(builder_argv(root, artifacts, ['/usr/bin/systemd-sysusers']), output, 'env-sysusers', 60)
     run_command(builder_argv(root, artifacts, ['/usr/bin/systemd-hwdb', 'update', '--usr']), output, 'env-hwdb', 120)
+    run_command(builder_argv(root, artifacts, ['/usr/bin/bash', '-euc', '''
+linked=$(ldd /usr/bin/restic /usr/lib/enzimos-recovery/enzimos-recovery-{helper,backup,cli,auth})
+[[ $linked != *"not found"* ]]
+export RESTIC_PASSWORD=fixture RESTIC_REPOSITORY=/tmp/repo
+echo payload >/tmp/input
+restic init
+restic backup /tmp/input
+restic restore latest --target /tmp/output
+cmp /tmp/input /tmp/output/tmp/input
+''']), output, 'env-restore', 120)
     run_command(builder_argv(root, artifacts, ['/usr/bin/depmod', '-a', kver]), output, 'env-depmod', 300)
     run_command(builder_argv(root, artifacts, ['/usr/bin/mkinitcpio', '-k', kver, '-c', '/etc/mkinitcpio-recovery-env.conf', '-g', '/tmp/artifacts/initrd.img']), output, 'env-initrd', 900)
     shutil.copyfile(modules[0]/'vmlinuz', artifacts/'vmlinuz')
@@ -307,6 +367,8 @@ if __name__ == '__main__':
     p.add_argument('--fast', action='store_true', help='quick compression for iteration')
     p.add_argument('--recovery-build', type=Path, help='folder with newer enzimos-recovery and enzimos-recovery-backup binaries')
     p.add_argument('--release', type=int, default=1, help='Pacman package release number')
+    p.add_argument('--lock', type=Path, required=True)
+    p.add_argument('--keyring', type=Path, required=True)
     a = p.parse_args()
-    r = build(a.packages, a.desktop, a.output, a.fast, a.recovery_build, a.release)
+    r = build(a.packages, a.desktop, a.output, a.fast, a.recovery_build, a.release, lock=a.lock, keyring=a.keyring)
     print(json.dumps({k: r[k] for k in ('status', 'kernel', 'bytes')} | {'packages': len(r['packages'])}))

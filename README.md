@@ -245,6 +245,13 @@ Legacy development media can include an archived recovery package with `--recove
 `recovery-env/`. On an owner-signed install the publisher asks the native policy
 for owner-signed recovery UKIs instead of writing the split-kernel entry, and the
 initramfs refuses images that differ from the digests on the signed command line.
+
+For standalone recovery assembly, pass `--lock PLAN --keyring TRUSTED_KEYRING`.
+The detached OpenPGP signature is read from `PLAN.sig`. The JSON plan contains
+`arch` (`x86_64`), a `packages` array of objects with `filename` and `sha256`,
+and a `providers` object mapping ambiguous virtual dependencies to package
+names. Each locked archive must occur in exactly one input directory.
+
 Prepare the release Flatpak inputs from the signed enzimOS repository:
 
 ```sh
