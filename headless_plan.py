@@ -68,7 +68,7 @@ EVERYDAY_DEVICES = {'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ip
 
 # Reviewed desktop integration providers; no additional foreign GUI application.
 DESKTOP_INTEGRATION = { 'libsecret', 'libmalcontent', 'fcitx5', 'fcitx5-gtk',
-                       'fcitx5-qt', 'fcitx5-chinese-addons', 'fcitx5-mozc', 'noto-fonts-cjk',
+                       'fcitx5-qt', 'fcitx5-chinese-addons', 'fcitx5-mozc', 'noto-fonts-cjk', 'noto-fonts-extra',
                        # Chinese (Rime) and Korean engines; Fcitx runs only for accounts that use one.
                        'fcitx5-rime', 'fcitx5-hangul',
                        'udisks2', 'gst-plugins-base', 'gst-plugins-good',

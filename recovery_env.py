@@ -25,7 +25,7 @@ ROOTS = [
     'base', 'linux', 'mkinitcpio', 'plymouth', 'greetd', 'sudo', 'pam', 'shadow',
     'networkmanager', 'iproute2', 'iputils', 'openssh', 'cifs-utils',
     'cryptsetup', 'btrfs-progs', 'dosfstools', 'exfatprogs', 'ntfs-3g', 'e2fsprogs',
-    'restic', 'mesa', 'vulkan-icd-loader', 'noto-fonts', 'ttf-dejavu',
+    'restic', 'mesa', 'vulkan-icd-loader', 'noto-fonts', 'noto-fonts-cjk', 'ttf-dejavu',
     'linux-firmware-intel', 'linux-firmware-amdgpu', 'linux-firmware-radeon',
     'linux-firmware-realtek', 'linux-firmware-atheros', 'linux-firmware-mediatek',
     'linux-firmware-broadcom', 'linux-firmware-other', 'intel-ucode', 'amd-ucode',
