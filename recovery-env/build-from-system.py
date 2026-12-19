@@ -30,6 +30,7 @@ ROOTS = (
     'libdisplay-info', 'xorg-xwayland', 'xorg-xkbcomp', 'xkeyboard-config', 'lua',
     'libxcursor', 're2', 'muparser', 'libcanberra', 'libzip',
 )
+OPTIONAL_ROOTS = ('noto-fonts-extra',)
 DESKTOP_PATHS = (
     'usr/bin/enzimos-recovery', 'usr/bin/enzimos-recovery-session',
     'usr/lib/enzimos-recovery-compositor', 'usr/share/enzimos-recovery',
@@ -50,6 +51,7 @@ TEMPLATE = {
     'enzimos-recovery-env-root.service': ('usr/lib/systemd/system/enzimos-recovery-env-root.service', 0o644),
     'enzimos-recovery-env-prepare.service': ('usr/lib/systemd/system/enzimos-recovery-env-prepare.service', 0o644),
     'terminalrc': ('usr/lib/enzimos-recovery/terminalrc', 0o644),
+    '64-enzimos-cjk.conf': ('etc/fonts/conf.d/64-enzimos-cjk.conf', 0o644),
 }
 UNITS = {
     'default.target': 'graphical.target',
@@ -90,6 +92,9 @@ def recovery_packages(database=Path("/var/lib/pacman/local")):
             provides.setdefault(bare(alias), name)
     chosen = set()
     queue = deque(ROOTS)
+    for optional in OPTIONAL_ROOTS:
+        if optional in packages or optional in provides:
+            queue.append(optional)
     while queue:
         dependency = bare(queue.popleft())
         name = dependency if dependency in packages else provides[dependency]

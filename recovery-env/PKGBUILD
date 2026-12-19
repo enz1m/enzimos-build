@@ -7,15 +7,15 @@ arch=('x86_64')
 license=('MIT')
 depends=('enzimos-native-runtime>=0.2.1-45' 'enzimos-recovery-tools>=0.2.0-13'
          'enzimos-desktop-runtime' 'enzimos-native-policy' 'enzimos-updates-runtime' 'greetd-enzimos'
-         'squashfs-tools' 'python' 'linux' 'mkinitcpio' 'plymouth' 'cifs-utils')
+         'squashfs-tools' 'python' 'linux' 'mkinitcpio' 'plymouth' 'cifs-utils' 'noto-fonts-extra')
 source=('package_tree.py' 'build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
         'recovery-env-prepare' 'enzimos-recovery-env-root.service'
         'enzimos-recovery-env-prepare.service' 'enzimos-recovery-env-publish.service'
         '90-enzimos-recovery-env.hook' 'enzimos-recovery-env.conf'
-        'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc' 'recovery-initrd-compress')
+        'greetd.toml' 'greetd.pam' 'mkinitcpio-recovery-env.conf' 'terminalrc' '64-enzimos-cjk.conf' 'recovery-initrd-compress')
 sha256sums=(
   'd06884a3974c65603b9b05738d7eeef3132db609329685ed4a0e743f52482c10'
-  'a402b51580a3513e5a191393ebce95707bdfaeb64074d71d676e948396efabf9'
+  '70648b3011c63915f04c63b7e8635fa6e9b4c40e162de7e1a73082486c34f9e9'
   '931226490185a5200b1115a29f2e4fe15f4b7b01ffce5ddf15724ec7aba3912d'
   '646e34e30cd0947ab8aa231d45e743fd3895e75d4d6434b9af932721eee72d57'
   '2ef1ffb215b25d4d54c79813b9286b4e157e744c7cb0dce463a8194b4a8e4ff4'
@@ -28,6 +28,7 @@ sha256sums=(
   '993a3096c2b113e6800f2abbd5d4233ebf1a97eef423990d3187d665d3490b92'
   'f292a7f0a72c9d332d1bb6c7fe788de4a4107bf8541f9c8beb7f8f1490d0fbd1'
   'd2ae5d71ae0268ceac3afcb89934d8a7b23624f3c46c4fc842677b5b2226e53d'
+  'f349ce13823b3bdbb654ab69af1f388f68984eb83c8b7433ec445393d6d8b5dd'
   'd6482bfd07b52121459bbefdd21a20cb4e7f991a9ec601f7485d2ed0fc518c58'
 )
 
@@ -45,5 +46,5 @@ package() {
     "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/enzimos-recovery-env-publish.service"
   install -Dm644 "$srcdir/90-enzimos-recovery-env.hook" \
     "$pkgdir/usr/share/libalpm/hooks/90-enzimos-recovery-env.hook"
-  install -m644 -t "$data" "$srcdir/"{recovery-env-root.sh,recovery-env-prepare,enzimos-recovery-env-root.service,enzimos-recovery-env-prepare.service,enzimos-recovery-env.conf,greetd.toml,greetd.pam,mkinitcpio-recovery-env.conf,terminalrc}
+  install -m644 -t "$data" "$srcdir/"{recovery-env-root.sh,recovery-env-prepare,enzimos-recovery-env-root.service,enzimos-recovery-env-prepare.service,enzimos-recovery-env.conf,greetd.toml,greetd.pam,mkinitcpio-recovery-env.conf,terminalrc,64-enzimos-cjk.conf}
 }
