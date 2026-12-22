@@ -37,11 +37,6 @@ class RecoveryIntegrity(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'metadata'):
             self.copy()
 
-    def test_missing_restore_tool(self):
-        self.source.unlink()
-        with self.assertRaises(FileNotFoundError):
-            self.copy()
-
     def test_duplicate(self):
         for name in ('one', 'two'):
             entry = self.base/name

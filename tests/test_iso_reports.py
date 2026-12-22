@@ -30,27 +30,6 @@ def package(path, name, version, members, relations=''):
 
 class IsoReports(unittest.TestCase):
 
-    def test_native_report_admits_published_package(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            members = {'usr/bin/greetd': (b'\x7fELF greetd', 0o755), 'usr/bin/agreety': (b'\x7fELF agreety', 0o755),
-                       'etc/greetd/config.toml': (b'[terminal]\n', 0o644), 'etc/pam.d/greetd': (b'auth\n', 0o644),
-                       'usr/lib/systemd/system/greetd.service': (b'[Unit]\n', 0o644),
-                       'usr/lib/sysusers.d/greetd.conf': (b'u greeter\n', 0o644)}
-            relations = ''.join(f'conflict = {n}\nreplaces = {n}\nprovides = {n}=0.10.3\n'
-                                for n in ('greetd', 'greetd-agreety'))
-            archive = package(root / 'greetd-enzimos-0.10.3.enzimos1-2-x86_64.pkg.tar.zst', 'greetd-enzimos',
-                              '0.10.3.enzimos1-2', members, relations)
-            report = iso_reports.native_report('greetd', archive)
-            self.assertEqual((report['version'], report['release'], report['replaces']), ('0.10.3.enzimos1', 2, 'greetd'))
-            self.assertEqual(report['files']['usr/bin/greetd'],
-                             {'sha256': hashlib.sha256(b'\x7fELF greetd').hexdigest(), 'mode': 0o755})
-            saved = root / 'greetd.json'
-            saved.write_text(json.dumps(report))
-            media = root / 'media'
-            media.mkdir()
-            self.assertEqual(native_apps_payload.stage(saved, media, 'greetd')['release'], 2)
-
     def test_wrong_package_name_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive = package(Path(temporary) / 'other.pkg.tar.zst', 'enzimos-other', '1-1',

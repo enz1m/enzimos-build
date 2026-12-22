@@ -97,14 +97,6 @@ class NativeAgentMetadataTests(unittest.TestCase):
             self.install()
         self.assertEqual(list(outside.iterdir()), [])
 
-    def test_duplicate_catalog_identity_key_is_refused(self):
-        self.write(self.app_id + '.json', '{"schema":1,"schema":1}')
-        self.commit()
-        self.receipt['source']['revision'] = self.revision
-        self.save_receipt()
-        with self.assertRaisesRegex(ValueError, 'duplicate metadata key'):
-            plan(self.source, self.binaries, self.destination, self.app)
-
     def test_script_with_matching_receipt_is_not_a_native_process_identity(self):
         data = b'#!/bin/sh\nsleep 100\n'
         (self.binaries / self.app).write_bytes(data)

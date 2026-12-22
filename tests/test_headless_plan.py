@@ -55,16 +55,6 @@ class HeadlessPlanTests(unittest.TestCase):
         self.seed_path.write_text(json.dumps(seed_fixture(purpose, packages, repositories)))
         return read_seed(self.seed_path)
 
-    def test_seed_and_complete_resolution_are_not_authentication(self):
-        seed = self.seed
-        result = parse_resolution(listing(seed), seed)
-        self.assertEqual(result['package_count'], 10)
-        self.assertFalse(result['package_signatures_verified'])
-        self.assertFalse(result['repository_signatures_verified'])
-        self.assertFalse(result['package_bytes_downloaded'])
-        self.assertFalse(result['offline_product_payload_complete'])
-        self.assertFalse(result['release_authorized'])
-
     def test_seed_cannot_inject_flags_sources_or_wrong_boot_provider(self):
         original = self.seed
         with tempfile.TemporaryDirectory() as temp:

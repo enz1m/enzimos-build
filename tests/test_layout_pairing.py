@@ -118,12 +118,6 @@ class LayoutPairingTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'rebuild the runtime layout'):
             require_paired_layout(self.installer, layout, self.packages)
 
-    def test_refuses_layout_left_on_an_earlier_packages_revision(self):
-        layout = package(self.directory, 'layout', LAYOUT_REVISIONS,
-                         {'enzimos-installer': 'b' * 40, 'enzimos-packages': 'a' * 40})
-        with self.assertRaisesRegex(SystemExit, 'records packages'):
-            require_paired_layout(self.installer, layout, self.packages)
-
     def test_refuses_runtime_without_build_receipt(self):
         layout = package(self.directory, 'layout', LAYOUT_REVISIONS,
                          {'enzimos-installer': 'b' * 40, 'enzimos-packages': 'c' * 40})

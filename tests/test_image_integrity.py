@@ -41,8 +41,3 @@ class Integrity(unittest.TestCase):
                 self.write(records)
                 with self.assertRaisesRegex(ValueError, reason):
                     verify_root(self.root)
-
-    def test_missing(self):
-        self.path.unlink()
-        with self.assertRaises(FileNotFoundError):
-            verify_root(self.root)

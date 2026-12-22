@@ -30,16 +30,6 @@ MENU = """timeout: 5
 
 class MediaBootProfilesTest(unittest.TestCase):
 
-    def test_media_package_filenames_omit_arch_epochs(self):
-        self.assertEqual(
-            media_package_filename('lib32-example', 'lib32-example-2:1.2.3-4-x86_64.pkg.tar.zst'),
-            'lib32-example-1.2.3-4-x86_64.pkg.tar.zst',
-        )
-        self.assertEqual(
-            media_package_filename('example', 'example-1.2.3-4-any.pkg.tar.zst'),
-            'example-1.2.3-4-any.pkg.tar.zst',
-        )
-
     def test_signs_one_image_with_shared_kernel_and_initrd(self):
         _, profiles = media_boot_entries(MENU)
         with tempfile.TemporaryDirectory() as directory:

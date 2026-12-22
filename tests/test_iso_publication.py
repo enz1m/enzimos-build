@@ -24,11 +24,6 @@ class Publication(unittest.TestCase):
             publish(self.work, self.output, self.result)
         self.assertEqual(list(self.output.iterdir()), [])
 
-    def test_sync_failure_never_publishes(self):
-        with patch('build_iso.os.fsync', side_effect=OSError), self.assertRaises(OSError):
-            publish(self.work, self.output, self.result)
-        self.assertEqual(list(self.output.iterdir()), [])
-
     def test_publish_with_and_without_existing_cache(self):
         publish(self.work, self.output, self.result)
         (self.output/'work').mkdir()

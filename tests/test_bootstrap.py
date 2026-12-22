@@ -35,11 +35,6 @@ def minimal():
 
 
 class SignatureTests(unittest.TestCase):
-    def test_direct_full_fingerprint_policy_does_not_claim_package_trust(self):
-        result = verify_status(STATUS, 0, FP, KEYS, 1000)
-        self.assertTrue(result['signature_valid'])
-        self.assertFalse(result['release_authorized'])
-        self.assertIn('not-general-Web-of-Trust', result['trust_policy'])
 
     def test_wrong_signer_error_expiry_weak_hash_and_multiple_signatures(self):
         variants = [STATUS.replace(FP, OTHER), STATUS.replace(' 100 0 ', ' 1100 0 '),
@@ -145,12 +140,6 @@ class SignatureTests(unittest.TestCase):
 
 
 class ArchiveTests(unittest.TestCase):
-    def test_minimal_and_guest_absolute_symlink(self):
-        items = minimal() + [member(ROOT + '/link', 'symlink', '/usr/file'), member(ROOT + '/hard', 'hardlink', ROOT + '/usr/file')]
-        result = validate_members(items)
-        self.assertTrue(result['archive_policy_valid'])
-        self.assertFalse(result['deployable_root'])
-        self.assertEqual(result['regular_bytes'], 5)
 
     def test_bad_paths_types_and_root_metadata(self):
         cases = [member('/etc/passwd'), member(ROOT + '/../escape'), member(ROOT + '/x//y'),

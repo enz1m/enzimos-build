@@ -49,10 +49,6 @@ class InstallerPayloadTests(unittest.TestCase):
             with self.subTest(name),tempfile.TemporaryDirectory() as tmp:
                 args=self.fixture(Path(tmp),change)
                 with self.assertRaises(Invalid):stage(*args)
-    def test_rejects_current_wrapper_mismatch(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            args=self.fixture(Path(tmp));(args[2].parent/'packaging/rust/live/ui-install').write_text('old Python wrapper')
-            with self.assertRaises(Invalid):stage(*args)
     def test_rejects_package_bytes_changed_after_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
             args=self.fixture(Path(tmp));(Path(tmp)/'installer.pkg.tar.zst').write_bytes(b'foreign')

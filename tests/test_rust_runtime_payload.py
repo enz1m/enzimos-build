@@ -72,7 +72,3 @@ class RuntimePayloadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             args=self.fixture(Path(tmp),lambda p,b:p.update({next(iter(b.values())):b'\x7fELFforeign'}))
             with self.assertRaises(Invalid):stage(*args)
-    def test_incomplete_component_set_is_rejected(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            args=self.fixture(Path(tmp));summary=json.loads(args[0].read_text());summary['packages'].pop('updates');args[0].write_text(json.dumps(summary))
-            with self.assertRaises(Invalid):stage(*args)

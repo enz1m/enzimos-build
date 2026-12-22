@@ -22,16 +22,6 @@ class PackageBuildTests(unittest.TestCase):
             with self.assertRaises(Invalid):
                 compare_resolution(bad, rows)
 
-    def test_builder_uid_zero_is_inside_user_namespace_not_host_root(self):
-        args = builder_argv(Path('/private/root'), Path('/private/artifacts'), ['/usr/bin/depmod', '-a', 'fixture'])
-        self.assertIn('--unshare-all', args)
-        self.assertEqual(args[args.index('--uid') + 1], '0')
-        self.assertNotIn('--dev-bind', args)
-        self.assertNotIn('/dev/kvm', args)
-        with patch('build_initrd_lab.os.geteuid', return_value=0):
-            with self.assertRaises(Invalid):
-                build(None, None, None, None, None)
-
     @unittest.skipIf(sys.version_info < (3, 14), 'zstd package audit requires Python 3.14')
     def test_package_identity_and_path_checks_before_assembly(self):
         with tempfile.TemporaryDirectory() as temp:

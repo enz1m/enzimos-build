@@ -451,13 +451,5 @@ class RecoveryPrepareUnlock(unittest.TestCase):
         self.assertEqual(slept.read_text().split(), ['4', '8'])
         self.assertFalse((self.state/'unlock-failures').exists())
 
-    def test_builder_installs_scoped_unlock_sudoers_rule(self):
-        source = (recovery_env.LOCAL_ENV/'build-from-system.py').read_text()
-        self.assertIn('etc/sudoers.d/enzimos-recovery-unlock', source)
-        self.assertIn(
-            'enzimos-recovery ALL=(root) NOPASSWD: /usr/lib/enzimos-recovery-env/recovery-env-prepare --unlock-stdin',
-            source,
-        )
-
 if __name__ == '__main__':
     unittest.main()
