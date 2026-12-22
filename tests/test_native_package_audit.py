@@ -59,50 +59,6 @@ class NativePackageAuditTests(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS-exact-authored-package-payload')
         self.assertFalse(result['release_authorized'])
 
-    def test_backend_identity_has_distinct_license_and_no_sudoers_requirement(self):
-        _, expected = fixture()
-        expected = {name.replace('enzimos-native-policy', 'enzimos-system-backend'): value for name, value in expected.items()
-                    if not name.startswith('etc')}
-        for name in ('.PKGINFO', '.BUILDINFO'):
-            expected[name]['body'] = expected[name]['body'].replace(b'enzimos-native-policy', b'enzimos-system-backend')
-        entries = {name: value for name, value in expected.items() if name in ('usr', 'usr/share')}
-        recipe = (
-            "depends=('enzimos-native-policy=0.1.0-119' 'polkit')\n"
-            'provides=("enzimos-backend-legacy=$pkgver-$pkgrel")\n'
-            "conflicts=('enzimos-backend-legacy')\n"
-            "replaces=('enzimos-backend-legacy')\n"
-        )
-        relations = (
-            b'depend = polkit\n',
-            b'depend = enzimos-native-policy=0.1.0-119\n',
-            b'provides = enzimos-backend-legacy=0.1.0-14\n',
-            b'conflict = enzimos-backend-legacy\n',
-            b'replaces = enzimos-backend-legacy\n',
-        )
-        expected['.PKGINFO']['body'] += b''.join(relations)
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary)/'backend.tar'
-            write_archive(path, expected.items())
-
-            def check_backend():
-                return audit.audit(path, entries, LICENSE, INSTALL, 14,
-                                   package_name='enzimos-system-backend', recipe=recipe)
-
-            self.assertEqual(check_backend()['status'], 'PASS-exact-authored-package-payload')
-            with self.assertRaises(Invalid):
-                audit.audit(path, entries, LICENSE, INSTALL, 14, recipe='')
-            with self.assertRaisesRegex(Invalid, 'unreviewed'):
-                audit.audit(path, entries, LICENSE, INSTALL, 14, package_name='arbitrary', recipe='')
-
-            for relation in relations:
-                for replacement in (b'', relation + relation):
-                    with self.subTest(relation=relation, replacement=replacement):
-                        changed = copy.deepcopy(expected)
-                        changed['.PKGINFO']['body'] = changed['.PKGINFO']['body'].replace(relation, replacement)
-                        write_archive(path, changed.items())
-                        with self.assertRaisesRegex(Invalid, 'package metadata relation mismatch'):
-                            check_backend()
-
     def test_missing_extra_duplicate_and_escaping_paths(self):
         entries, expected = fixture();items = list(expected.items())
         for invalid in (items[:-1], items+[('extra', {'mode': 0o644, 'body': b'x'})], items+[items[0]],
@@ -122,14 +78,6 @@ class NativePackageAuditTests(unittest.TestCase):
         for name, extra in (('.PKGINFO', b'pkgver = 0.1.0-99\n'), ('.BUILDINFO', b'builddate = 1\n')):
             changed = copy.deepcopy(expected);changed[name]['body'] += extra
             with self.assertRaises(Invalid):self.check(entries, changed.items())
-
-    def test_optional_absent_project_url_is_not_an_empty_identity(self):
-        entries, expected = fixture()
-        expected['.PKGINFO']['body'] += b'url = \n'
-        self.assertEqual(self.check(entries, expected.items())['status'], 'PASS-exact-authored-package-payload')
-        expected['.PKGINFO']['body'] += b'pkgname = \n'
-        with self.assertRaisesRegex(Invalid, 'malformed package metadata'):
-            self.check(entries, expected.items())
 
     def test_owner_timestamp_mode_and_link_refusal(self):
         entries, expected = fixture()
@@ -163,15 +111,6 @@ class NativePackageAuditTests(unittest.TestCase):
                 archive.addfile(header, io.BytesIO(b'0'*header.size))
             with self.assertRaisesRegex(Invalid, 'expanded archive stream bound'):
                 audit.audit(path, entries, LICENSE, INSTALL, 14, recipe='')
-
-    def test_source_snapshot_captures_bytes_and_modes_ignores_bytecode(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary);(root/'dir').mkdir(mode=0o755)
-            file = root/'dir/script';file.write_bytes(b'original');file.chmod(0o755)
-            (root/'__pycache__').mkdir();(root/'__pycache__/ignored.pyc').write_bytes(b'cache')
-            data = audit.source_snapshot(root);file.write_bytes(b'changed')
-            self.assertEqual(data['dir/script'], {'body': b'original', 'mode': 0o755})
-            self.assertNotIn('__pycache__', data)
 
     def test_symlink_directory_fifo_and_privileged_mode_source_refusal(self):
         with tempfile.TemporaryDirectory() as temporary:

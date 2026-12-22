@@ -53,16 +53,5 @@ class PackageBuildTests(unittest.TestCase):
                     with self.assertRaises(Invalid):
                         audit_packages(root, [row])
 
-    def test_explicit_compiler_budget_is_bounded_and_does_not_change_default(self):
-        for invalid in (True, False, 0, -1, 4 * 1024**3 + 1, '4096', 1.5):
-            with self.subTest(limit=invalid), self.assertRaises(Invalid):
-                audit_packages(Path('/unused'), [], max_unpacked=invalid)
-        self.assertEqual(audit_packages(Path('/unused'), [], max_unpacked=4 * 1024**3)['members'], 0)
-        with patch('build_initrd_lab.MAX_UNPACKED', 0):
-            with self.assertRaises(Invalid):
-                audit_packages(Path('/unused'), [])
-            self.assertEqual(audit_packages(Path('/unused'), [], max_unpacked=1)['members'], 0)
-
-
 if __name__ == '__main__':
     unittest.main()

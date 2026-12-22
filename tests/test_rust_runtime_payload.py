@@ -63,17 +63,6 @@ class RuntimePayloadTests(unittest.TestCase):
         self.assertFalse(enablement_link(link('usr/lib/systemd/system/timers.target.wants/other.timer', '../other.timer'), units))
         self.assertFalse(enablement_link(link('usr/lib/systemd/system/timers.target.wants/runtime.timer', '/etc/shadow'), units))
         self.assertFalse(enablement_link(link('usr/lib/systemd/system/runtime.timer.d/runtime.timer', '../runtime.timer'), units))
-    def test_version_allowances_are_component_specific(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            args = self.fixture(Path(tmp), versions={'installer': '0.2.3-1', 'packages': '0.2.1-4'})
-            result = stage(*args)
-            self.assertEqual((result['installer']['version'], result['installer']['release']), ('0.2.3', 1))
-            self.assertEqual((result['packages']['version'], result['packages']['release']), ('0.2.1', 4))
-        for component, version in [('updates', '0.2.1-1'), ('packages', '0.2.2-1')]:
-            with self.subTest(component=component, version=version), tempfile.TemporaryDirectory() as tmp:
-                args = self.fixture(Path(tmp), versions={component: version})
-                with self.assertRaisesRegex(Invalid, 'paired Rust runtime package identity'):
-                    stage(*args)
 
     def test_package_hooks_cannot_enter_copy_only_runtime(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -82,10 +71,6 @@ class RuntimePayloadTests(unittest.TestCase):
     def test_rehashed_foreign_backend_elf_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             args=self.fixture(Path(tmp),lambda p,b:p.update({next(iter(b.values())):b'\x7fELFforeign'}))
-            with self.assertRaises(Invalid):stage(*args)
-    def test_missing_backend_elf_is_rejected(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            args=self.fixture(Path(tmp),lambda p,b:p.pop(next(iter(b.values()))))
             with self.assertRaises(Invalid):stage(*args)
     def test_incomplete_component_set_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

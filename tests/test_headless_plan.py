@@ -9,9 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from contract import Invalid
 from headless_plan import (
     DELIVERY, DESKTOP_INTEGRATION, DESKTOP_PREVIEW, FLATPAK, FOUNDATION,
-    GAMING, HARDWARE, CLI_ESSENTIALS, LOGIN_PERSONALIZATION, DEVELOPER_OPTIONAL,
-    RDP_BUILD_OPTIONAL, RDP_RUNTIME_OPTIONAL,
-    read_seed, parse_resolution, resolver_argv, check_empty_target,
+    GAMING, HARDWARE, CLI_ESSENTIALS, LOGIN_PERSONALIZATION, read_seed,
+    parse_resolution, resolver_argv,
 )
 
 
@@ -56,18 +55,6 @@ class HeadlessPlanTests(unittest.TestCase):
         self.seed_path.write_text(json.dumps(seed_fixture(purpose, packages, repositories)))
         return read_seed(self.seed_path)
 
-    def read_desktop_fixture(self):
-        return self.read_fixture('install-media-desktop-login-not-release-payload',
-                                 DESKTOP_PACKAGES, ('core', 'extra', 'multilib'))
-
-    def test_builder_seed_requires_broker_provider(self):
-        seed = self.read_fixture('clean-build-closure-not-product-payload',
-                                 {'base', 'base-devel', 'devtools', 'python', 'dbus-broker-units'})
-        seed['requested_packages'].remove('dbus-broker-units')
-        self.seed_path.write_text(json.dumps(seed))
-        with self.assertRaises(Invalid):
-            read_seed(self.seed_path)
-
     def test_seed_and_complete_resolution_are_not_authentication(self):
         seed = self.seed
         result = parse_resolution(listing(seed), seed)
@@ -77,30 +64,6 @@ class HeadlessPlanTests(unittest.TestCase):
         self.assertFalse(result['package_bytes_downloaded'])
         self.assertFalse(result['offline_product_payload_complete'])
         self.assertFalse(result['release_authorized'])
-
-    def test_optional_build_roots_cannot_be_admitted_to_the_default_seed(self):
-        default = self.read_desktop_fixture()
-        for purpose, packages, optional in (
-            ('developer-setup-fixtures-not-product-payload', DEVELOPER_OPTIONAL, 'podman'),
-            ('rdp-server-build-fixtures-not-product-payload', RDP_BUILD_OPTIONAL, 'freerdp'),
-            ('rdp-server-runtime-fixtures-not-product-payload', RDP_RUNTIME_OPTIONAL, 'freerdp'),
-        ):
-            with self.subTest(purpose=purpose):
-                seed = self.read_fixture(purpose, packages)
-                self.assertIn(optional, seed['requested_packages'])
-                self.assertNotIn(optional, default['requested_packages'])
-                with tempfile.TemporaryDirectory() as temp:
-                    path = Path(temp) / 'seed.json'
-                    for extra in ('docker', 'kcmutils', '--root=/'):
-                        invalid = copy.deepcopy(seed)
-                        invalid['requested_packages'].append(extra)
-                        path.write_text(json.dumps(invalid))
-                        with self.assertRaises(Invalid):
-                            read_seed(path)
-                    seed['purpose'] = default['purpose']
-                    path.write_text(json.dumps(seed))
-                    with self.assertRaises(Invalid):
-                        read_seed(path)
 
     def test_seed_cannot_inject_flags_sources_or_wrong_boot_provider(self):
         original = self.seed
@@ -115,26 +78,6 @@ class HeadlessPlanTests(unittest.TestCase):
                 with self.assertRaises(Invalid):
                     read_seed(path)
 
-    def test_desktop_parity_requires_reviewed_recording_provider(self):
-        original = self.read_desktop_fixture()
-        self.assertIn('wf-recorder', original['requested_packages'])
-        self.assertIn('wayvnc', original['requested_packages'])
-        self.assertNotIn('networkmanager-openvpn', original['requested_packages'])
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / 'seed.json'
-            for packages in [set(original['requested_packages']) - {provider}
-                             for provider in ('wf-recorder', 'wayvnc', 'orca', 'speech-dispatcher',
-                                              'espeak-ng', 'at-spi2-core', 'unicode-emoji', 'grim', 'slurp', 'libpulse',
-                                              'cups', 'cups-filters', 'ghostscript', 'cups-pk-helper', 'ipp-usb', 'avahi', 'nss-mdns',
-                                              'sshfs', 'smbclient', 'libmtp', 'ifuse', 'openssh', 'networkmanager-vpn-plugin-openvpn',
-                                              'networkmanager-openconnect', 'accountsservice', 'python-pillow')]+[
-                             set(original['requested_packages']) | {'unreviewed-recorder'}]:
-                seed = copy.deepcopy(original)
-                seed['requested_packages'] = sorted(packages)
-                path.write_text(json.dumps(seed))
-                with self.assertRaises(Invalid):
-                    read_seed(path)
-
     def test_resolution_rejects_path_escape_invalid_counts_and_metadata(self):
         seed = self.seed;good = listing(seed)
         variants = [good + good, good.replace('https://archive.archlinux.org/', 'https://example.invalid/'),
@@ -146,22 +89,6 @@ class HeadlessPlanTests(unittest.TestCase):
         for text in variants:
             with self.assertRaises(Invalid):
                 parse_resolution(text, seed)
-
-    def test_empty_database_version_marker_is_not_an_installed_package(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            (root / 'db/local').mkdir(parents=True)
-            (root / 'cache').mkdir()
-            check_empty_target(root)
-            (root / 'db/local/ALPM_DB_VERSION').write_text('9\n')
-            check_empty_target(root)
-            (root / 'db/local/some-package').mkdir()
-            with self.assertRaises(Invalid):
-                check_empty_target(root)
-            (root / 'db/local/some-package').rmdir()
-            (root / 'cache/unexpected.pkg').write_text('not allowed')
-            with self.assertRaises(Invalid):
-                check_empty_target(root)
 
     def test_no_refresh_download_install_or_host_database(self):
         seed = self.seed

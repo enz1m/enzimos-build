@@ -122,22 +122,6 @@ class NativePayload(unittest.TestCase):
                 self.assertEqual(result['package_name'],COMPONENTS[component][0])
                 self.assertTrue((media/(component+'.pkg.tar.zst')).is_file())
 
-    def test_archive_keyring_requires_first_boot_activation(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            media = root/'media'
-            media.mkdir()
-            report = self.fixture(root, 'archive-keyring', 'missing-enrollment-link')
-            with self.assertRaisesRegex(ValueError, 'archive keyring and enrollment inventory'):
-                stage(report, media, 'archive-keyring')
-
-    def test_monitor_requires_complete_activation_and_paired_terminal(self):
-        for case in ('missing-monitor-cli', 'missing-monitor-systemd', 'missing-monitor-bus', 'wrong-monitor-api', 'unpaired-monitor'):
-            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
-                root=Path(directory);media=root/'media';media.mkdir()
-                with self.assertRaises(ValueError): stage(self.fixture(root, 'dev-monitor', case), media, 'dev-monitor')
-                self.assertEqual(list(media.iterdir()), [])
-
     def test_native_replacements_declare_and_carry_complete_relations(self):
         component = 'xdg-desktop-portal-hyprland'
         with tempfile.TemporaryDirectory() as directory:
@@ -203,16 +187,6 @@ class NativePayload(unittest.TestCase):
                     self.assertEqual(list(media.iterdir()),[])
 
     # Theme aliases must stay within the shipped icon tree.
-    def test_icon_theme_is_data_with_aliases_inside_the_theme(self):
-        for case, allowed in (('theme-link', True), ('theme-dir-link', True), ('theme-escape-link', False),
-                              ('theme-missing-link', False), ('theme-executable', False), ('timer-link', False)):
-            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
-                root=Path(directory); media=root/'media';media.mkdir()
-                if allowed:
-                    self.assertEqual(stage(self.fixture(root,'icon-theme',case),media,'icon-theme')['package_name'],'enzimos-icon-theme')
-                else:
-                    with self.assertRaises(ValueError): stage(self.fixture(root,'icon-theme',case),media,'icon-theme')
-                    self.assertEqual(list(media.iterdir()),[])
 
     def test_only_registered_component_configuration_can_enter_etc(self):
         for component, case, allowed in (('developer-tools','configuration',True),

@@ -41,32 +41,17 @@ class InstallerPayloadTests(unittest.TestCase):
             args=self.fixture(Path(tmp));result=stage(*args)
             self.assertFalse(result['production_cutover'])
             self.assertTrue(Path(result['package']).is_file())
-    def test_paired_installer_with_remote_help(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            result = stage(*self.fixture(Path(tmp), remote_help=True))
-            self.assertTrue(Path(result['package']).is_file())
-    def test_rejects_modified_remote_help(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            def change(payload):
-                payload[REMOTE_HELP] += b'# modified\n'
-            args = self.fixture(Path(tmp), change, remote_help=True)
-            with self.assertRaisesRegex(Invalid, 'native installer resource binding'):
-                stage(*args)
-    def test_rejects_replaced_elf(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            args=self.fixture(Path(tmp),lambda p:p.update({next(iter(BINARIES.values())):b'\x7fELFforeign'}))
-            with self.assertRaises(Invalid):stage(*args)
+    def test_rejects_changed_members(self):
+        changes={'replaced ELF':lambda p:p.update({next(iter(BINARIES.values())):b'\x7fELFforeign'}),
+                 'archive traversal':lambda p:p.update({'../escape':b'x'}),
+                 'missing worker':lambda p:p.pop(BINARIES['enzimos-installer-package-worker'])}
+        for name,change in changes.items():
+            with self.subTest(name),tempfile.TemporaryDirectory() as tmp:
+                args=self.fixture(Path(tmp),change)
+                with self.assertRaises(Invalid):stage(*args)
     def test_rejects_current_wrapper_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             args=self.fixture(Path(tmp));(args[2].parent/'packaging/rust/live/ui-install').write_text('old Python wrapper')
-            with self.assertRaises(Invalid):stage(*args)
-    def test_rejects_archive_traversal(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            args=self.fixture(Path(tmp),lambda p:p.update({'../escape':b'x'}))
-            with self.assertRaises(Invalid):stage(*args)
-    def test_rejects_missing_paired_worker(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            args=self.fixture(Path(tmp),lambda p:p.pop(BINARIES['enzimos-installer-package-worker']))
             with self.assertRaises(Invalid):stage(*args)
     def test_rejects_package_bytes_changed_after_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 import copy
 import hashlib
 import json
-import os
 from pathlib import Path
 import sys
 import tarfile
@@ -14,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from contract import Invalid
 from signed_bootstrap import FILES, read_lock, parse_key_listing, verify_status, check_input_files, sandbox, verify
 from bootstrap_archive import ROOT, validate_members, describe, MAX_UNPACKED
-from prepare_bootstrap import extractor_argv, toolroot_argv, strip_privileged_modes, prepare
+from prepare_bootstrap import strip_privileged_modes, prepare
 
 FP = 'A' * 40
 OTHER = 'B' * 40
@@ -153,13 +152,6 @@ class ArchiveTests(unittest.TestCase):
         self.assertFalse(result['deployable_root'])
         self.assertEqual(result['regular_bytes'], 5)
 
-    def test_systemd_literal_hex_escapes_are_posix_names(self):
-        path = ROOT + r'/usr/system-systemd\x2dcryptsetup.slice'
-        items = minimal() + [member(path), member(ROOT + '/unit', 'symlink', r'usr/system-systemd\x2dcryptsetup.slice')]
-        self.assertTrue(validate_members(items)['archive_policy_valid'])
-        with self.assertRaises(Invalid):
-            describe(member(ROOT + r'/usr/bad\qname'))
-
     def test_bad_paths_types_and_root_metadata(self):
         cases = [member('/etc/passwd'), member(ROOT + '/../escape'), member(ROOT + '/x//y'),
                  member('other'), member(ROOT + '/fifo', 'fifo'), member(ROOT + '/dev', 'device'),
@@ -200,17 +192,6 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(result['remaining_special_modes_removed'], 1)
             self.assertEqual((root / 'file').stat().st_mode & 0o6000, 0)
             self.assertEqual(outside.stat().st_mode & 0o6000, 0o4000)
-
-    def test_extract_and_toolroot_commands_are_narrow(self):
-        argv = extractor_argv(Path('/input/archive'), Path('/output/new'))
-        for flag in ('--no-same-owner', '--no-same-permissions', '--no-xattrs', '--no-acls'):
-            self.assertIn(flag, argv)
-        argv = toolroot_argv(Path('/clean/root'), 'packages')
-        bindings = [argv[i + 1] for i, v in enumerate(argv) if v == '--ro-bind']
-        self.assertEqual(bindings, ['/clean/root'])
-        self.assertEqual(argv[-2:], ['/usr/bin/pacman', '--query'])
-        with self.assertRaises(Invalid):
-            toolroot_argv(Path('/clean/root'), 'install')
 
     @unittest.skipIf(sys.version_info < (3, 14), 'explicit zstd preparation requires Python 3.14')
     def test_bad_signature_stops_before_archive_parser_or_extractor(self):

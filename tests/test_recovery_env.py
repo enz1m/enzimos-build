@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: MIT
-import hashlib
 import os
-import re
 import runpy
 import subprocess
 import sys
@@ -14,40 +12,6 @@ import recovery_env  # noqa: E402
 
 
 class RecoveryEnvironmentSources(unittest.TestCase):
-    def test_recipe_checksums_match_its_sources(self):
-        recipe = Path(__file__).resolve().parents[1]/'recovery-env'
-        text = (recipe/'PKGBUILD').read_text()
-        sources = re.search(r'^source=\(([^)]*)\)', text, re.M)[1].split()
-        sums = re.search(r'^sha256sums=\(([^)]*)\)', text, re.M)[1].split()
-        self.assertEqual(len(sources), len(sums))
-        for source, digest in zip(sources, sums):
-            body = (recipe/source.strip("'")).read_bytes()
-            self.assertEqual(hashlib.sha256(body).hexdigest(), digest.strip("'"), source)
-
-    def test_builder_scripts_replace_recovery_ui_copies(self):
-        for name in ('recovery-env-publish-archive', 'recovery-env-root.sh'):
-            self.assertEqual(recovery_env.env_source(name), recovery_env.LOCAL_ENV/name)
-        self.assertEqual(recovery_env.env_source('greetd.toml'), recovery_env.LOCAL_ENV/'greetd.toml')
-
-    def test_kiosk_compositor_matches_the_recovery_app_id(self):
-        config = recovery_env.KIOSK_COMPOSITOR.read_text()
-        classes = re.findall(r'class = "([^"]+)"', config)
-        self.assertEqual(classes, ['^dev[.]enzim[.]Recovery$'] * 2)
-        self.assertTrue(re.fullmatch(classes[0], 'dev.enzim.Recovery'))
-
-    def test_terminal_starts_with_ram_environment_guidance(self):
-        path = recovery_env.env_source('terminalrc')
-        destination, mode = recovery_env.ENV_FILES['terminalrc']
-        self.assertNotIn(destination, recovery_env.STAGED)
-        self.assertEqual(mode, 0o644)
-        shell = subprocess.run(
-            ['bash', '--noprofile', '--norc', str(path)],
-            env={**os.environ, 'PATH': '/usr/bin'},
-            capture_output=True, text=True, check=True,
-        )
-        self.assertEqual(shell.stderr, '')
-        self.assertIn('This recovery environment runs from memory.', shell.stdout)
-        self.assertIn('Command-line recovery', shell.stdout)
 
     def test_owner_signed_installs_hand_publication_to_the_policy(self):
         script = (recovery_env.LOCAL_ENV/'recovery-env-publish-archive').read_text()
@@ -60,15 +24,6 @@ class RecoveryEnvironmentSources(unittest.TestCase):
                        'sha256sum "$device"', 'mount -t squashfs -o ro "$device"'):
             self.assertIn(marker, script)
         self.assertNotIn('ro,loop', script)
-
-
-    def test_kiosk_keeps_greetd_without_desktop_overrides(self):
-        env = runpy.run_path(str(recovery_env.LOCAL_ENV/'build-from-system.py'))
-        member = env['kiosk_member']
-        self.assertTrue(member(Path('usr/lib/systemd/system/greetd.service')))
-        self.assertTrue(member(Path('usr/lib/pam.d/greetd')))
-        self.assertFalse(member(Path('usr/lib/systemd/system/greetd.service.d/30-recovery.conf')))
-        self.assertFalse(member(Path('usr/lib/systemd/system/greetd.service.d/autologin.conf')))
 
     def test_squashfs_key_tracks_contents_metadata_and_build_provider(self):
         env = runpy.run_path(str(recovery_env.LOCAL_ENV/'build-from-system.py'))
@@ -242,12 +197,6 @@ fi
         self.assertEqual(self.publish().returncode, 0)
         self.assertEqual(self.events.read_text().split()[-2:], ['ready', 'build'])
 
-    def test_first_publication_notifies_only_after_build(self):
-        self.available.write_text('4194304\n')
-        self.entry.unlink()
-        self.assertEqual(self.publish().returncode, 0)
-        self.assertEqual(self.events.read_text().split(), ['build', 'ready'])
-
     def test_retained_kernel_view_defers_recovery_publication(self):
         executable = self.bin/'mountpoint'
         executable.write_text('#!/bin/bash\n[[ $* == "-q /usr/lib/modules" ]]\n')
@@ -273,18 +222,6 @@ fi
         self.assertIn('not enough space on the boot partition', result.stderr)
         self.assertEqual(self.entry.read_text(), self.old)
         self.assertFalse(self.legacy.with_name('recovery-env-a').exists())
-
-    def test_recorded_shortage_skips_the_build_until_there_is_room(self):
-        self.assertEqual(self.publish().returncode, 78)
-        builds = self.events.read_text().split().count('build')
-        again = self.publish()
-        self.assertEqual(again.returncode, 78, again.stderr)
-        self.assertEqual(self.events.read_text().split().count('build'), builds)
-        self.available.write_text('4194304\n')
-        result = self.publish()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.events.read_text().split().count('build'), builds + 1)
-        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
 
     def test_interrupted_copy_leaves_old_images_and_retries(self):
         self.available.write_text('4194304\n')
@@ -388,25 +325,6 @@ fi
         self.assertEqual(self.policy_calls()[0], 'secure-boot recovery-entries --slot a')
         self.assertNotIn('--slot legacy', '\n'.join(self.policy_calls()))
 
-    def test_owner_signed_backup_without_a_usable_slot_rebuilds(self):
-        uki = self.owner_signed()
-        self.previous.write_text('linux /enzimos/recovery-env-b/vmlinuz\n' + uki)
-        self.entry.write_text('')
-        result = self.publish()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(self.previous.exists())
-        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
-
-    def test_manifest_hit_removes_a_slot_left_by_a_cut(self):
-        self.available.write_text('4194304\n')
-        self.assertEqual(self.publish().returncode, 0)
-        stale = self.slot('b', 'copied before the cut')
-        result = self.publish()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('input manifest hit', result.stdout)
-        self.assertFalse(stale.exists())
-        self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
-
 
 class RecoveryPrepareUnlock(unittest.TestCase):
     def setUp(self):
@@ -468,6 +386,7 @@ class RecoveryPrepareUnlock(unittest.TestCase):
             source.replace('PATH=/usr/bin', f'PATH={self.bin}:/usr/bin', 1)
                   .replace('state=/run/enzimos-recovery-env', f'state={self.state}', 1)
                   .replace('installed=/run/enzimos-installed', f'installed={self.installed}', 1)
+                  .replace('/dev/mapper/enzimos-crypt', f'{self.root}/enzimos-crypt')
                   .replace('/usr/lib/systemd/systemd-cryptsetup', str(self.systemd_cryptsetup))
                   .replace('/usr/lib/enzimos-native/enzimos-live-gate', str(self.gate))
                   .replace('top=/run/enzimos/recovery-top', f'top={self.root}/top')

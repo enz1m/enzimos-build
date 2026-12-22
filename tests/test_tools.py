@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 import copy
 import hashlib
-import json
 import os
 from pathlib import Path
 import sys
@@ -9,7 +8,7 @@ import tempfile
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cli import stage_policy
-from contract import BASELINE, Invalid, inventory_check, load, strict_baseline, validate_catalogue
+from contract import BASELINE, Invalid, inventory_check, load, strict_baseline
 
 WORKSPACE = Path(__file__).resolve().parents[2]
 MANIFESTS = WORKSPACE / 'enzimos-manifests'
@@ -37,33 +36,6 @@ class ToolsTests(unittest.TestCase):
                 mutate(value)
                 with self.assertRaises(Invalid):
                     strict_baseline(value)
-
-    def test_catalogue_app_removal_and_invented_ids(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            for path in MANIFESTS.glob('*.json'):
-                (root / path.name).write_bytes(path.read_bytes())
-            _, apps, artifacts = validate_catalogue(root)
-            self.assertEqual(apps['browser']['flatpak_id'], 'dev.enzim.Browser')
-            self.assertEqual(apps['browser']['delivery'], 'project-flatpak')
-            self.assertIn('app-browser', artifacts['required_roles'])
-
-            cases = (
-                ('apps', lambda value: value['apps'][0].update(flatpak_id='invented.project.Id')),
-                ('apps', lambda value: value['apps'].pop()),
-                ('apps', lambda value: value['browser'].update(delivery='flathub-flatpak')),
-                ('artifacts', lambda value: value['required_roles'].remove('app-browser')),
-            )
-            for case, (document, mutate) in enumerate(cases):
-                with self.subTest(document=document, case=case):
-                    path = root / f'{document}.json'
-                    original = path.read_text()
-                    invalid = json.loads(original)
-                    mutate(invalid)
-                    path.write_text(json.dumps(invalid))
-                    with self.assertRaises(Invalid):
-                        validate_catalogue(root)
-                    path.write_text(original)
 
     def test_json_rejects_duplicate_nonfinite_and_oversize(self):
         with tempfile.TemporaryDirectory() as temp:

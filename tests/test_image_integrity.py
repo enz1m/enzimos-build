@@ -34,22 +34,15 @@ class Integrity(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'payload'):
             verify_root(self.root)
 
-    def test_owner(self):
-        self.write(self.record.replace(f'uid={os.getuid()}', f'uid={os.getuid()+1}'))
-        with self.assertRaisesRegex(ValueError, 'metadata'):
-            verify_root(self.root)
+    def test_unusable_records(self):
+        for records, reason in ((self.record.replace(f'uid={os.getuid()}', f'uid={os.getuid()+1}'), 'metadata'),
+                                (self.record * 2, 'duplicate'), (self.record + 'bad\n', '')):
+            with self.subTest(records):
+                self.write(records)
+                with self.assertRaisesRegex(ValueError, reason):
+                    verify_root(self.root)
 
     def test_missing(self):
         self.path.unlink()
         with self.assertRaises(FileNotFoundError):
-            verify_root(self.root)
-
-    def test_duplicate(self):
-        self.write(self.record * 2)
-        with self.assertRaisesRegex(ValueError, 'duplicate'):
-            verify_root(self.root)
-
-    def test_malformed(self):
-        self.write(self.record + 'bad\n')
-        with self.assertRaises(ValueError):
             verify_root(self.root)

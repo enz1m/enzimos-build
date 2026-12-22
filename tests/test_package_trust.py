@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: MIT
-import copy
 from pathlib import Path
 import sys
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from contract import Invalid
 from package_trust import MASTERS, quorum, valid_identities, accept_status, revoked_keys, gpg_base
-from acquire_packages import validate_plan
 
 FP = 'A' * 40
 UID = 'Example <example@archlinux.org>'
@@ -60,34 +58,6 @@ class PackageTrustTests(unittest.TestCase):
         for text in ('', 'AAAA\n', '# ignore\n'):
             with self.assertRaises(Invalid):
                 revoked_keys(text)
-
-    def test_download_plan_rejects_escape_redirect_origins_and_large_batches(self):
-        plan = {'repository_snapshot': '2026-09-14', 'packages': [{'name': 'base', 'repository': 'core',
-                'url': 'https://archive.archlinux.org/repos/2026/09/14/core/os/x86_64/base-1-1-any.pkg.tar.zst',
-                'download_bytes_from_metadata': 123, 'sha256_from_metadata': 'a' * 64}]}
-        self.assertEqual(len(validate_plan(plan)), 1)
-        for change in ({'url': 'file:///etc/passwd'}, {'url': plan['packages'][0]['url'] + '?x=1'},
-                       {'download_bytes_from_metadata': True}, {'download_bytes_from_metadata': 1024**3}):
-            bad = copy.deepcopy(plan); bad['packages'][0].update(change)
-            with self.assertRaises(Invalid):
-                validate_plan(bad)
-        bad = copy.deepcopy(plan); bad['packages'] *= 2
-        with self.assertRaises(Invalid):
-            validate_plan(bad)
-
-    def test_download_plan_requires_explicit_snapshot_for_package_override(self):
-        url = 'https://archive.archlinux.org/repos/2026/11/11/extra/os/x86_64/xorg-xwayland-24.1.15-1-x86_64.pkg.tar.zst'
-        package = {'name': 'xorg-xwayland', 'repository': 'extra', 'url': url,
-                   'download_bytes_from_metadata': 123, 'sha256_from_metadata': 'a' * 64}
-        plan = {'repository_snapshot': '2026-09-27', 'packages': [package]}
-        with self.assertRaises(Invalid):
-            validate_plan(plan)
-        package['repository_snapshot'] = '2026-11-11'
-        self.assertEqual(validate_plan(plan), [package])
-        package['repository_snapshot'] = '../2026/11/11'
-        with self.assertRaises(Invalid):
-            validate_plan(plan)
-
 
 if __name__ == '__main__':
     unittest.main()

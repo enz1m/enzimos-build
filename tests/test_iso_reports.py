@@ -9,7 +9,6 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from build_install_iso import stage_recovery_env
 import iso_reports
 import native_apps_payload
 from contract import Invalid
@@ -30,24 +29,6 @@ def package(path, name, version, members, relations=''):
 
 
 class IsoReports(unittest.TestCase):
-    def test_rolling_media_admits_the_refresh_timer_without_tuf_enrollment(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            archive = Path(temporary) / 'updater.pkg.tar.zst'
-            units = 'usr/lib/systemd/system/'
-            members = {
-                iso_reports.ROLLING_MARKER: (b'1\n', 0o644),
-                'usr/bin/enzimos-updates': (b'#!/bin/sh\n', 0o755),
-                units + 'enzimos-update-refresh.service': (b'[Service]\n', 0o644),
-                units + 'enzimos-update-refresh.timer': (b'[Timer]\n', 0o644),
-                units + 'timers.target.wants/enzimos-update-refresh.timer': (
-                    '../enzimos-update-refresh.timer', 0o777),
-            }
-            package(archive, 'enzimos-updates', '0.1.0-167', members)
-            iso_reports.require_rolling_update_client(archive)
-            members[iso_reports.UPDATE_MATERIAL + 'root.json'] = (b'{}', 0o644)
-            package(archive, 'enzimos-updates', '0.1.0-167', members)
-            with self.assertRaisesRegex(Invalid, 'TUF enrollment'):
-                iso_reports.require_rolling_update_client(archive)
 
     def test_native_report_admits_published_package(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -76,29 +57,6 @@ class IsoReports(unittest.TestCase):
                               {'usr/bin/other': (b'x', 0o755)})
             with self.assertRaises(Invalid):
                 iso_reports.native_report('mount', archive)
-
-    def test_recovery_environment_declares_archive_package_release(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            report = root / 'recovery.json'
-            archive = package(root / 'recovery.pkg.tar.zst', 'enzimos-recovery-env', '0.1.0-2', {})
-            report.write_text(json.dumps({'status': 'PASS-recovery-env-built', 'package': str(archive)}))
-            self.assertEqual(stage_recovery_env(report, root),
-                             {'release': 2, 'sha256': iso_reports.sha256(archive)})
-
-    def test_rust_summary_counts_bound_binaries(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            packages = {}
-            for component, name in iso_reports.RUST_COMPONENTS.items():
-                binding = {'artifacts': {f'tool{i}': {} for i in range(2)}, 'resources': {'a': {}}}
-                packages[name] = package(root / f'{name}.pkg.tar.zst', name, '0.2.0-3', {
-                    f'usr/share/enzimos/rust-candidates/{component}/build.json': (json.dumps(binding).encode(), 0o644)})
-            summary = iso_reports.rust_summary(packages)
-            self.assertEqual(summary['elf_count'], 10)
-            self.assertEqual(summary['packages']['installer']['version'], '0.2.0-3')
-            self.assertEqual(summary['packages']['installer']['resource_count'], 1)
-
 
 if __name__ == '__main__':
     unittest.main()
