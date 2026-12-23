@@ -84,7 +84,7 @@ INSIDE = Path('/work')
 MINIMUM_COMPONENTS = {
     'enzimos-desktop-runtime': '0.1.0-85',
     'enzimos-native-policy': '0.1.0-244',
-    'enzimos-recovery-env': '0.1.0-29',
+    'enzimos-recovery-env': '0.1.0-30',
     'enzimos-native-runtime': '0.2.1-75',
 }
 MINIMUM_INSTALLER = '0.2.3-39'
