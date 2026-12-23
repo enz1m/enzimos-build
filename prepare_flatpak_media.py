@@ -27,7 +27,7 @@ def run(env, *args, capture=False):
     ).stdout
 
 
-def prepare(output, flathub_descriptor, sideloads):
+def prepare(output, flathub_descriptor, sideloads, enzimos_url=None):
     apps = (HERE / 'default-flatpaks.txt').read_text().splitlines()
     output.parent.mkdir(parents=True, exist_ok=True)
     if os.path.lexists(output):
@@ -63,6 +63,8 @@ def prepare(output, flathub_descriptor, sideloads):
             run(env, 'remote-add', '--user', '--from', '--no-follow_redirect',
                 '--no-authenticator-install', name, directory / f'{name}.flatpakrepo')
             run(env, 'remote-modify', '--user', f'--collection-id={collection}', name)
+        if enzimos_url:
+            run(env, 'remote-modify', '--user', '--no-follow-redirect', f'--url={enzimos_url}', 'enzim')
 
         cached = [f'--sideload-repo={source.resolve(strict=True)}' for source in sideloads]
         install = ['install', '--user', '--noninteractive', '--arch=x86_64', '--no-related', *cached]

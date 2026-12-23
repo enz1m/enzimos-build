@@ -262,6 +262,7 @@ def host(args):
         signing_inputs.update({name: shim / name for name in SHIM_INPUTS})
     root = prepare_root(work, args.arch_mirror)
     options = json.dumps({'label': args.label, 'arch_mirror': args.arch_mirror, 'enzimos_url': args.enzimos_url,
+                          'enzimos_flatpak_url': args.enzimos_flatpak_url,
                           'fast': args.fast, 'no_flatpak': args.no_flatpak, 'secure_key': bool(args.secure_key),
                           'secure_shim': bool(args.secure_shim), 'lapis_fingerprint': args.lapis_fingerprint})
     child = os.fork()
@@ -687,7 +688,8 @@ def assemble(options):
     if not options['no_flatpak']:
         log('exporting the default Flatpak apps and their runtimes')
         import prepare_flatpak_media
-        prepare_flatpak_media.prepare(build / 'flatpak', work / 'flathub.flatpakrepo', [])
+        prepare_flatpak_media.prepare(build / 'flatpak', work / 'flathub.flatpakrepo', [],
+                                      options.get('enzimos_flatpak_url'))
         flatpak = {'flatpak': build / 'flatpak/flathub', 'enzimos_flatpak': build / 'flatpak/enzimos'}
     secure = {}
     if options.get('secure_key'):
@@ -723,6 +725,7 @@ def main():
     parser.add_argument('--label', default='', help='image label (default: YYYYMMDD); the ISO is enzimos-LABEL-x86_64.iso')
     parser.add_argument('--arch-mirror', default=ARCH_MIRROR, help='Arch Linux mirror base URL')
     parser.add_argument('--enzimos-url', default=ENZIMOS_URL, help='enzimOS package server')
+    parser.add_argument('--enzimos-flatpak-url', help='staged enzim Apps Flatpak repository with the public signatures')
     parser.add_argument('--fast', action='store_true', help='quick compression for test images')
     parser.add_argument('--lapis-fingerprint', action='store_true',
                         help='preinstall the Google USB fingerprint driver in a lapis-only system image')
