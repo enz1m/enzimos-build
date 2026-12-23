@@ -107,17 +107,32 @@ recheck_inventory() {
     [[ ${current%% *} == "$inventory" && ! -e $db_lock ]]
 }
 
-# Point the main entry at the chosen slot, which retires the backup. Without a
-# usable slot the publication below writes both entries afresh.
-if [[ -s $previous && -n $published ]]; then
-    "$policy" secure-boot recovery-entries --slot "$published"
-fi
 case $published in
     a) src=$root-a; slot=b ;;
     b) src=$root-b; slot=a ;;
     *) src=$root; slot=a ;;
 esac
 dst=$root-$slot
+
+# Whether the BIOS menu starts recovery from a slot other than the published one.
+menu_differs() {
+    [[ -f $esp/limine/limine.conf ]] || return 1
+    grep -oE '/enzimos/recovery-env(-[ab])?/' "$esp/limine/limine.conf" |
+        grep -vxF -- "${src#"$esp"}/" >/dev/null
+}
+# The menu cannot change while a restored system is on trial. Both slots stay
+# until a later boot finishes the publication.
+finish_later() {
+    printf 'Recovery publication will resume once the boot menu can change.\n'
+    ready
+    exit 0
+}
+# Point the main entry at the chosen slot, which retires the backup. Without a
+# usable slot the publication below writes both entries afresh.
+if [[ -n $published ]] && { [[ -s $previous ]] || menu_differs; }; then
+    "$policy" secure-boot recovery-entries --slot "$published"
+    ! menu_differs || finish_later
+fi
 
 clear_slot() {
     local dir=$1 name result path=${1#"$esp"}
@@ -273,8 +288,10 @@ if [[ $changed == true || -z $published ]]; then
     recheck_inventory
     "$policy" secure-boot recovery-entries --slot "$slot"
     [[ $(entry_slot "$entry") == "$slot" ]]
-    clear_slot "$src"
+    old=$src
     src=$dst
+    ! menu_differs || finish_later
+    clear_slot "$old"
 else
     "$policy" secure-boot recovery-entries --slot "$published"
     clear_slot "$dst"

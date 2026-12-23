@@ -95,6 +95,7 @@ class RecoveryPublication(unittest.TestCase):
             (self.legacy/name).write_text(f'old {name}')
         self.old = 'linux /enzimos/recovery-env/vmlinuz\n'
         self.entry.write_text(self.old)
+        self.menu = self.esp/'limine/limine.conf'
         self.available = self.root/'available'
         self.available.write_text('1000\n')
         self.retired = self.root/'retired'
@@ -166,6 +167,9 @@ fi
             fi
             # The policy retires the backup entry after every main entry publication.
             rm -f {self.previous}
+            if [[ -e {self.menu} && ! -e {self.root/'trial'} ]]; then
+                printf '/enzimOS Recovery\n    path: boot():/enzimos/%s/vmlinuz\n' "${{src##*/}}" > {self.menu}
+            fi
         """)
         self.script = self.root/'publish'
         source = (recovery_env.LOCAL_ENV/'recovery-env-publish').read_text()
@@ -268,6 +272,29 @@ fi
         self.assertEqual(self.policy_calls()[0], 'secure-boot recovery-entries --slot a')
         self.assertNotIn('--slot legacy', '\n'.join(self.policy_calls()))
         self.assertFalse(self.legacy.exists())
+
+    def test_menu_held_by_a_restore_trial_is_updated_after_it(self):
+        self.available.write_text('4194304\n')
+        old = self.slot('b', 'old')
+        self.entry.write_text('linux /enzimos/recovery-env-b/vmlinuz\n')
+        self.menu.parent.mkdir()
+        self.menu.write_text('/enzimOS Recovery\n    path: boot():/enzimos/recovery-env-b/vmlinuz\n')
+        trial = self.root/'trial'
+        trial.touch()
+        for _ in range(2):
+            result = self.publish()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('recovery-env-a/vmlinuz', self.entry.read_text())
+            self.assertIn('recovery-env-b/vmlinuz', self.menu.read_text())
+            self.assertTrue((old/'vmlinuz').exists())
+        trial.unlink()
+        self.inputs.write_text('{"kernel": "updated"}\n')
+        (self.legacy.with_name('recovery-env-a')/'vmlinuz').write_text('outdated')
+        result = self.publish()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('recovery-env-b/vmlinuz', self.entry.read_text())
+        self.assertIn('recovery-env-b/vmlinuz', self.menu.read_text())
+        self.assertFalse(self.legacy.with_name('recovery-env-a').exists())
 
     def test_backup_without_a_usable_slot_rebuilds(self):
         self.available.write_text('4194304\n')
