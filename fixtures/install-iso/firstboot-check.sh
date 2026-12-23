@@ -11,7 +11,8 @@ systemctl --failed --no-legend --plain | sed 's/^/ENZIMOS_FIRSTBOOT_FAILED_UNIT 
 [[ -f /var/cache/enzimos-greeter/greeter-session.log ]] && tail -60 /var/cache/enzimos-greeter/greeter-session.log | sed "s/^/ENZIMOS_FIRSTBOOT_GREETER_LOG /"
 for unit in $(systemctl --failed --no-legend --plain | awk '{print $1}'); do journalctl -b --no-pager -n 25 -u "$unit" | sed "s/^/ENZIMOS_FIRSTBOOT_UNIT_LOG $unit /"; done
 check running-state '[[ $state == running ]]'
-check root-subvolume '[[ $(findmnt -no FSROOT /) == /enzimos-root ]]'
+# An update during installation starts from its own copy of the root.
+check root-subvolume '[[ $(findmnt -no FSROOT /) =~ ^/enzimos-root(-updated)?$ ]]'
 check home-subvolume '[[ $(findmnt -no FSROOT /home) == /enzimos-home ]]'
 check control-subvolume '[[ $(findmnt -no FSROOT /var/lib/enzimos-control) == /enzimos-control ]]'
 check authority-subvolume '[[ $(findmnt -no FSROOT /etc/pacman.d/gnupg) == /enzimos-authority ]]'
