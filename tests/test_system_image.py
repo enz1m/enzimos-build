@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from contract import Invalid
-from system_image import NVIDIA, apply_package_defaults, partition
+from system_image import NVIDIA, apply_package_defaults, partition, require_certificates
 
 
 class SystemImageTest(unittest.TestCase):
@@ -17,6 +17,16 @@ class SystemImageTest(unittest.TestCase):
         base, extras = partition(records)
         self.assertEqual(base.keys(), names)
         self.assertEqual(extras.keys(), NVIDIA | {'dkms', 'gcc', 'linux-headers', 'linux-lts-headers'})
+
+    def test_refuses_an_image_without_trusted_certificates(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary, 'etc/ca-certificates/extracted/tls-ca-bundle.pem')
+            bundle.parent.mkdir(parents=True)
+            bundle.touch()
+            with self.assertRaises(Invalid):
+                require_certificates(Path(temporary))
+            bundle.write_text('-----BEGIN CERTIFICATE-----')
+            require_certificates(Path(temporary))
 
     def test_applies_the_masked_hook_hostname_default_to_the_image_root(self):
         with tempfile.TemporaryDirectory() as temporary:

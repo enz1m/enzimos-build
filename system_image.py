@@ -111,6 +111,7 @@ def build(work, components, *, repo_key, repo_fingerprint, arch, cohort, verific
                                 for marker in ('error:', 'ERROR:')):
         raise Invalid(f'package transaction failed: {work / "pacman.log"}')
     apply_package_defaults(work / 'root')
+    require_certificates(work / 'root')
     seal(work, expected, archives, fast=fast)
 
 
@@ -125,6 +126,12 @@ def apply_package_defaults(root):
         if not callable(steps.get(name)):
             raise Invalid(f'missing package default: {name}')
         steps[name](root)
+
+
+def require_certificates(root):
+    bundle = root / 'etc/ca-certificates/extracted/tls-ca-bundle.pem'
+    if not bundle.is_file() or b'BEGIN CERTIFICATE' not in bundle.read_bytes():
+        raise Invalid('shared image has no trusted certificates')
 
 
 def seal(work, expected, archives, *, fast=False):
