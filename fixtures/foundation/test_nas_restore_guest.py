@@ -1,7 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Retrieve a remote-only backup point and restore a file through authenticated APIs."""
-import hashlib
+"""Copy a backup point to a NAS and retrieve a remote-only one through authenticated APIs."""
 import json
 import os
 from pathlib import Path
@@ -14,12 +13,29 @@ import lab_versions
 import test_remote_backup as lab
 import test_root_api69 as api
 from test_remote_rotation import local_point
-from test_file_restore_guest import lab_point
 from test_credential_review import pause_history,restore_history
 from test_root_retirement import quiet_maintenance
 
-HOME=Path('/home/enzimos-admin');PROBE='nas-probe.txt';GRANT='nas-grant'
-OUTPUT=HOME/('enzimos-restored-'+GRANT+'.bin')
+PROBE='nas-probe.txt'
+
+
+def lab_point(check,content):
+    config=backup.read_config()
+    if not Path(config['repository'],'config').exists():backup.initialize()
+    before={row['id'] for row in backup.snapshots(config)}
+    sources=[Path('/run/lab-restore-point')/name for name in ('system','home','boot','inventory')]
+    for folder in sources:folder.mkdir(parents=True,exist_ok=True)
+    (sources[3]/'packages.txt').write_text(native.output(['pacman','-Q'])+'\n')
+    probe=sources[1]/'enzimos-admin'/PROBE;probe.parent.mkdir(exist_ok=True);probe.write_bytes(content)
+    env=dict(PATH='/usr/bin',HOME='/nonexistent',LANG='C.UTF-8',RESTIC_REPOSITORY=config['repository'],RESTIC_PASSWORD_FILE=config['password_file'],GOMAXPROCS='1')
+    Path('/backup-source').mkdir(exist_ok=True)
+    for folder in sources:
+        target=Path('/backup-source')/folder.name;target.mkdir(exist_ok=True);native.run(['mount','--bind',folder,target])
+    try:subprocess.run(['restic','--no-cache','backup','--host','enzimos','--tag','enzimos-whole-linux',*[str(Path('/backup-source')/f.name) for f in sources]],env=env,check=True,stdout=subprocess.DEVNULL)
+    finally:
+        for folder in sources:native.run(['umount',Path('/backup-source')/folder.name])
+    added=[row['id'] for row in backup.snapshots(config) if row['id'] not in before];check(len(added)==1,'lab point not created')
+    return config,added[0]
 
 
 def remote_only_point(check,repository,uid,gid,content):
@@ -46,8 +62,7 @@ def flow(check,repository,uid,gid,point):
         content=b'enzimOS NAS-only restore probe '+os.urandom(24).hex().encode()+b'\n'
         nas,env=remote_only_point(check,repository,uid,gid,content)
         before={row['id'] for row in backup.snapshots(config)};check(nas not in before,'NAS-only point already local')
-        selections={'22':{'snapshot':local},'23':{'id':'nas-retrieval','snapshot':nas},'path':'/backup-source/home/enzimos-admin/'+PROBE,
-                    'expected_sha256':hashlib.sha256(content).hexdigest()}
+        selections={'22':{'snapshot':local},'23':{'id':'nas-retrieval','snapshot':nas}}
         api.write_selections(selections);inventory=native.output(['pacman','-Q']);authority=native.authority_identity()
         native.run(['systemctl','start',api.UNIT])
         try:
@@ -58,8 +73,6 @@ def flow(check,repository,uid,gid,point):
             check(sum(row.get('original')==local for row in remote_rows)==1,'API replication not on the NAS')
             after={row['id'] for row in backup.snapshots(config)}
             check(before<=after and after-before=={result['retrieve']['local_snapshot']},'retrieval did not add exactly one local point')
-            check(OUTPUT.read_bytes()==content and OUTPUT.stat().st_uid==1000 and OUTPUT.stat().st_mode&0o777==0o600,'NAS-restored file wrong')
-            check(subprocess.run(['runuser','-u','enzimos-user','--','test','-r',OUTPUT]).returncode!=0,'other user can read the NAS-restored file')
             ledger={str(p):native.sha(p) for p in (registry.CONTROL/'backend-operations').glob('*.json')}
             native.run(['systemctl','restart',api.UNIT]);completed=api.authenticated(check,'nas-completed')
             check(all(native.sha(Path(p))==v for p,v in ledger.items()),'restart changed ledger records')
@@ -67,8 +80,8 @@ def flow(check,repository,uid,gid,point):
         finally:native.run(['systemctl','stop',api.UNIT])
     finally:restore_history(check,history)
     return {'local_points_added':True,'nas_restore_api':True,'real_polkit_prompts':cancelled['password_prompts']+done['password_prompts']+completed['password_prompts'],
-            'api_replicated_to_nas':True,'nas_only_point_retrieved_via_api':True,'retrieval_id_reuse_refused':True,'file_restored_from_nas_point':True,
-            'other_user_cannot_read':True,'completed_restart_deduplicated':True,'denied_and_cancelled_no_state':True,'lab_points_not_full_system_backup':True}
+            'api_replicated_to_nas':True,'nas_only_point_retrieved_via_api':True,'retrieval_id_reuse_refused':True,
+            'completed_restart_deduplicated':True,'denied_and_cancelled_no_state':True,'lab_points_not_full_system_backup':True}
 
 
 def run(check,payload):

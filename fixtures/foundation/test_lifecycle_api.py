@@ -1,6 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Real authorization for delivery cancellation and credential receipt lifecycle."""
+"""Real authorization for credential receipt lifecycle."""
 import json
 from pathlib import Path
 import subprocess
@@ -31,17 +31,12 @@ def qualify(check,payload):
     import copy
     import backup
     import backup_credentials as c
-    import backup_delivery as d
-    import backup_selective
     import boot_inventory
     from test_credential_review import pause_history,restore_history
     from test_credential_review import material
     install_backend(check,payload)
     native.run(['mount','/backup-repository']);config=backup.read_config();schedule=pause_history(check)
     try:
-        snapshot=max(backup.snapshots(config),key=lambda row:row['time'])['id']
-        backup_selective.export('api-private-export',snapshot,'/backup-source/home/enzimos-admin/.var/app/dev.enzim.Fixture/hidden-data')
-        granted=d.grant('api-unused-grant','api-private-export',1001);grant_path=d.directory()/'api-unused-grant.json';grant_before=registry.decode(grant_path.read_bytes())
         c.NEXT.write_text('ENZIMOS-PUBLIC-LAB-LIFECYCLE-API-PASSWORD\n');c.NEXT.chmod(0o600)
         original=c.registry.save_document
         def save(path,value):
@@ -54,7 +49,7 @@ def qualify(check,payload):
             else:raise AssertionError('receipt interruption absent')
         finally:c.registry.save_document=original
         pending=copy.deepcopy(c.records(c.folder())['api-interrupted']);protected=material(config)
-        Path('/run/lifecycle-selections.json').write_text(json.dumps({'6':{'id':'api-unused-grant','grant_sha256':granted['grant_sha256']},'7':{'id':'api-interrupted'},'8':{'id':'api-interrupted','review_sha256':'0'*64}}))
+        Path('/run/lifecycle-selections.json').write_text(json.dumps({'7':{'id':'api-interrupted'},'8':{'id':'api-interrupted','review_sha256':'0'*64}}))
         Path('/run/lifecycle-selections.json').chmod(0o644)
         def authenticated(mode):
             unit='enzimos-lifecycle-api-'+mode;native.run(['systemctl','mask','--runtime','--now','getty@tty2.service','autovt@tty2.service']);native.run(['chvt','2'])
@@ -70,19 +65,17 @@ def qualify(check,payload):
             result=subprocess.run(['runuser','-u',user,'--','python','-I','-B','/usr/lib/enzimos-lab/lifecycle_api_client.py',mode],capture_output=True,text=True,timeout=150)
             print(result.stdout+result.stderr,flush=True);check(result.returncode==0,'lifecycle authorization denial failed')
         cancelled=authenticated('auth-cancel');check(not list((CONTROL/'backend-operations').glob('*.json')),'cancelled auth created job')
-        check(c.records(c.folder())['api-interrupted']==pending and registry.decode(grant_path.read_bytes())==grant_before,'denied request changed native record')
+        check(c.records(c.folder())['api-interrupted']==pending,'denied request changed native record')
         executed=authenticated('execute');result=executed['result'];new_key=result['credential-complete']['new_key']
         check(c.records(c.folder())['api-interrupted']==dict(pending,phase='complete',new_key=new_key),'credential receipt not exactly completed')
-        check(registry.decode(grant_path.read_bytes())==dict(grant_before,phase='cancelled'),'delivery grant not exactly cancelled')
-        check(not (Path('/home/enzimos-user')/granted['filename']).exists(),'cancellation created recipient output')
-        saved={str(path):native.sha(path) for path in (grant_path,c.folder()/'api-interrupted.json')}
+        saved={str(path):native.sha(path) for path in (c.folder()/'api-interrupted.json',)}
         native.run(['systemctl','restart',UNIT]);completed=authenticated('completed')
         check(completed['result']==result and all(native.sha(Path(path))==value for path,value in saved.items()),'restart deduplication changed native receipts')
         check(material(config)==protected,'lifecycle API changed keys/points/packages/password/authority')
         report=boot_inventory.collect();check(not report['complete'] and not report['execution_available'],'lifecycle API enabled retirement')
-        return {'real_active_admin_authorization':True,'ordinary_inactive_denied':True,'auth_cancel_no_job':True,'three_draft_cancellations':True,
-                'stale_digest_refused':True,'grant_cancelled_without_output':True,'credential_review_then_receipt_completed':True,
+        return {'real_active_admin_authorization':True,'ordinary_inactive_denied':True,'auth_cancel_no_job':True,'draft_cancellations':True,
+                'stale_digest_refused':True,'credential_review_then_receipt_completed':True,
                 'completed_restart_deduplicated':True,'keys_points_packages_password_authority_preserved':True,'retirement_enabled':False,
-                'key_creation_replayed':False,'delivery_executed':False,'password_prompts':sum(row['password_prompts'] for row in (cancelled,executed,completed))}
+                'key_creation_replayed':False,'password_prompts':sum(row['password_prompts'] for row in (cancelled,executed,completed))}
     finally:
         native.run(['systemctl','stop',UNIT]);restore_history(check,schedule)

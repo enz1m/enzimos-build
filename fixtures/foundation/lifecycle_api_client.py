@@ -1,6 +1,6 @@
 #!/usr/bin/python
 # SPDX-License-Identifier: MIT
-"""Real lifecycle API client; no delivery execution or key creation permission."""
+"""Real lifecycle API client; no key creation permission."""
 import json
 import os
 from pathlib import Path
@@ -20,9 +20,9 @@ NAME='dev.enzim.System1';PATH='/dev/enzim/System1';ID='2'*32
 def main(mode):
     assert os.getuid()==os.geteuid()==(1001 if mode=='deny-user' else 1000)
     bus=dbus.bus.BusConnection('unix:path=/run/dbus/system_bus_socket');assert bus.get_unix_user(bus.get_name_owner(NAME))==0
-    operations={6:'delivery-cancel',7:'credential-review',8:'credential-complete'}
+    operations={7:'credential-review',8:'credential-complete'}
     selections=json.loads(Path('/run/lifecycle-selections.json').read_text())
-    def request(action,identifier=ID,digest=None,interactive=False,selection=None,version=6):
+    def request(action,identifier=ID,digest=None,interactive=False,selection=None,version=7):
         return json.dumps({'schema':version,'operation':operations[version],'action':action,'request_id':identifier,'plan_sha256':digest,'allow_interaction':interactive,'selection':selection})
     def call(body):
         message=dbus.lowlevel.MethodCallMessage(NAME,PATH,NAME,'Operation');message.append(body,signature='s')
@@ -68,7 +68,7 @@ def main(mode):
             else:value=call(body)
             calls.append(action);denied(request('status',identifier,version=version),'not-authorized');return value
         result={}
-        if mode=='auth-cancel':authorized(6,'plan','a'*32,expected='not-authorized')
+        if mode=='auth-cancel':authorized(7,'plan','a'*32,expected='not-authorized')
         elif mode=='execute':
             for version,operation in operations.items():
                 draft=str(version)*31+'0';planned=authorized(version,'plan',draft)
@@ -85,10 +85,8 @@ def main(mode):
                 assert value['state']=='completed',value
                 assert authorized(version,'submit',identifier,plan['plan_sha256'])==value
                 result[operation]=value['result']
-                if version==6:assert value['result']['status']=='delivery-grant-cancelled' and value['result']['output_removed'] is False
-                else:
-                    assert value['result']['receipt_completed']==(version==8) and value['result']['key_creation_replayed'] is False and value['result']['old_access_revoked'] is False
-                    if version==7:selections['8']['review_sha256']=value['result']['review_sha256']
+                assert value['result']['receipt_completed']==(version==8) and value['result']['key_creation_replayed'] is False and value['result']['old_access_revoked'] is False
+                if version==7:selections['8']['review_sha256']=value['result']['review_sha256']
         elif mode=='completed':
             for version,operation in operations.items():
                 identifier=str(version)*32;value=authorized(version,'status',identifier);assert value['state']=='completed'

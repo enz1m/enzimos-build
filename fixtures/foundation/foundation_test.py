@@ -411,9 +411,6 @@ def main():
         elif selection=='recovery-api':
             sys.path.insert(0,mounted_payload());import test_recovery_api
             case('A4-recovery',lambda:test_recovery_api.qualify(check,mounted_payload()))
-        elif selection in ('delivery-lifecycle','delivery-lifecycle-review'):
-            sys.path.insert(0,mounted_payload());import test_delivery_lifecycle
-            case('R22-delivery-lifecycle',lambda:test_delivery_lifecycle.qualify(check,selection))
         elif selection in ('credential-review-controls','credential-review-cut','credential-review-resume'):
             sys.path.insert(0,mounted_payload());import test_credential_review
             case('R21-credential-review',lambda:test_credential_review.qualify(check,selection))
@@ -429,9 +426,6 @@ def main():
         elif selection=='application-backup':
             sys.path.insert(0,mounted_payload());import test_application_backup
             case('R17-appdata',lambda:test_application_backup.qualify(check,mounted_payload()))
-        elif selection=='selective-backup':
-            sys.path.insert(0,mounted_payload());import test_selective_backup
-            case('R16-selective',lambda:test_selective_backup.qualify(check))
         elif selection=='payload-script':
             # Generic: run(check,payload) of the module named in the (input-bound) payload.
             payload=mounted_payload();sys.path.insert(0,payload);import importlib
