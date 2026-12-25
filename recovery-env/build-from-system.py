@@ -88,7 +88,8 @@ def recovery_packages(database=Path("/var/lib/pacman/local")):
         if name in packages:
             raise ValueError(f'duplicate installed package {name}')
         packages[name] = (entry, desc.get('%DEPENDS%', []))
-        for alias in desc.get('%PROVIDES%', []):
+        # Sonames lose their architecture in bare(); recovery is 64-bit only.
+        for alias in () if name.startswith('lib32-') else desc.get('%PROVIDES%', []):
             provides.setdefault(bare(alias), name)
     chosen = set()
     queue = deque(ROOTS)
@@ -116,6 +117,9 @@ def selected(member, desktop):
     if any(member == path or path in member.parents for path in DESKTOP_ROOTS):
         return True
     if desktop:
+        return False
+    # The recovery screen uses only the sans CJK faces.
+    if member.match('usr/share/fonts/noto-cjk/NotoSerifCJK-*'):
         return False
     # The kiosk generates its own accounts, state, boot tree and service configuration.
     return member in (Path('etc'), Path('etc/sudoers.d')) or (

@@ -25,6 +25,26 @@ class RecoveryEnvironmentSources(unittest.TestCase):
             self.assertIn(marker, script)
         self.assertNotIn('ro,loop', script)
 
+    def test_recovery_leaves_out_32_bit_packages_and_serif_cjk_faces(self):
+        env = runpy.run_path(str(recovery_env.LOCAL_ENV/'build-from-system.py'))
+        with tempfile.TemporaryDirectory() as work:
+            database = Path(work)
+            def package(name, **relations):
+                (database/f'{name}-1').mkdir()
+                (database/f'{name}-1/desc').write_text(f'%NAME%\n{name}\n' + ''.join(
+                    f'\n%{field.upper()}%\n{value}\n' for field, value in relations.items()))
+
+            for name in env['ROOTS']:
+                package(name, depends='libcrypto.so=3-64')
+            package('lib32-openssl', provides='libcrypto.so=3-32')
+            package('openssl', provides='libcrypto.so=3-64')
+            chosen = {entry.name for entry in env['recovery_packages'](database)}
+            self.assertIn('openssl-1', chosen)
+            self.assertNotIn('lib32-openssl-1', chosen)
+        fonts = Path('usr/share/fonts/noto-cjk')
+        self.assertTrue(env['selected'](fonts/'NotoSansCJK-Regular.ttc', False))
+        self.assertFalse(env['selected'](fonts/'NotoSerifCJK-Regular.ttc', False))
+
     def test_squashfs_key_tracks_contents_metadata_and_build_provider(self):
         env = runpy.run_path(str(recovery_env.LOCAL_ENV/'build-from-system.py'))
         with tempfile.TemporaryDirectory() as work:
