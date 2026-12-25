@@ -349,7 +349,7 @@ def run(phase, mode, output, iso=None, answers=None, previous=None, payload=None
             if built['status'] != 'PASS-install-iso-built' or digest(iso) != built['iso_sha256']:raise Invalid('ISO does not match its build report')
             # hold: a human review install with no test volume; the VM runs until the guest restarts.
             if not interactive and not hold:answers_iso(output, answers, 'ENZIMOS_TESTCHECK' if vnc else 'ENZIMOS_ANSWERS')
-            if type(disk_gib) is not int or not 24 <= disk_gib <= 64:raise Invalid('review disk must be 24–64 GiB')
+            if type(disk_gib) is not int or not 26 <= disk_gib <= 64:raise Invalid('review disk must be 26–64 GiB')
             if existing:
                 old=Path(existing).resolve(strict=True);prior=load(old)
                 if prior.get('status')!='PASS-install-iso-phase' or digest(old.parent/'target.qcow2')!=prior.get('disk_sha256'):raise Invalid('review source disk identity mismatch')

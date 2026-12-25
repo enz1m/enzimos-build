@@ -89,7 +89,7 @@ and IPTS packages can increase the requirement.
 
 The media manifest records installed package and model sizes, the unpacked
 desktop stage, and the uncompressed OSTree objects for the offline Flatpaks.
-The installer also reserves a 4 GiB boot partition for kernels and recovery,
+The installer also reserves a 6 GiB boot partition for kernels and recovery,
 64 MiB for alignment and encryption metadata, and free space for Btrfs,
 snapshots and updates. Swap uses 1–8 GiB based on detected RAM or the explicit
 unattended swap size.

@@ -96,7 +96,7 @@ check hostname '[[ $(< /proc/sys/kernel/hostname) == enzimos-test && $(< /etc/ho
 check systemd-boot '[[ -f /boot/EFI/systemd/systemd-bootx64.efi && -f /boot/loader/entries/linux.conf && -f /boot/loader/entries/linux-lts.conf ]]'
 check limine-bios '[[ -f /boot/limine/limine-bios.sys ]] && grep -qx "/enzimOS linux" /boot/limine/limine.conf && grep -qx "/enzimOS linux-lts" /boot/limine/limine.conf'
 check limine-menu 'd=$(sed -n "s/^default_entry: *//p" /boot/limine/limine.conf); n=$(grep -c "^/" /boot/limine/limine.conf); (( n >= 2 && d >= 1 && d <= n ))'
-check esp-4g '(( $(lsblk -bno SIZE "$(findmnt -no SOURCE /boot)") == 4294967296 ))'
+check esp-6g '(( $(lsblk -bno SIZE "$(findmnt -no SOURCE /boot)") == 6442450944 ))'
 check install-log 'compgen -G "/var/lib/enzimos-control/installations/*" >/dev/null'
 check background-trust-record 'systemctl is-active --quiet enzimos-background-trust && [[ -s /run/enzimos-background-trust/namespace.json ]]'
 admin_uid=$(id -u admin)
@@ -117,7 +117,7 @@ check backup-retention-default '[[ $(stat -c %U:%a /etc/enzimos/backup-retention
 # The erase GPT written by systemd-repart has exactly the reviewed partitions.
 gpt=$(sfdisk --dump /dev/vda 2>/dev/null)
 printf 'ENZIMOS_FIRSTBOOT_GPT %s\n' "$(printf '%s' "$gpt" | tr '\n' '|')"
-check gpt-reviewed-layout '[[ $(grep -c "name=\"enzimos-" <<<"$gpt") == 3 && $gpt == *"start=        2048, size=        2048"*"enzimos-bios"* && $gpt == *"start=        4096, size=     8388608"*"enzimos-esp"* ]]'
+check gpt-reviewed-layout '[[ $(grep -c "name=\"enzimos-" <<<"$gpt") == 3 && $gpt == *"start=        2048, size=        2048"*"enzimos-bios"* && $gpt == *"start=        4096, size=    12582912"*"enzimos-esp"* ]]'
 # Standard desktop sources: portal background monitor and XDG Autostart.
 check background-standard-sources '[[ $caps == *"\"flatpak_background_adapter\": true"* && $caps == *"\"xdg_autostart_adapter\": true"* ]]'
 check background-agent-policy-abi '[[ $caps == *"\"agent_policy_adapter\": true"* ]]'
