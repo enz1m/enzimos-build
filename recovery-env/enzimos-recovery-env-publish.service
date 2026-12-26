@@ -5,6 +5,7 @@ ConditionKernelCommandLine=!enzimos.live-preview=1
 ConditionPathExists=/boot/loader/entries
 RequiresMountsFor=/boot
 After=local-fs.target enzimos-recovery-image.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=notify
@@ -15,7 +16,13 @@ ExecStart=/usr/lib/enzimos/recovery-env-publish
 TimeoutStartSec=3h
 RuntimeMaxSec=4h
 # 78: skipped because the ESP has no room for a new copy.
-SuccessExitStatus=78
+SuccessExitStatus=75 78
+# 75: deferred while a backup or update holds the package lock or policy;
+# systemd retries it after 5 minutes without marking the unit failed.
+Restart=no
+RestartForceExitStatus=75
+RestartMode=direct
+RestartSec=5min
 Nice=15
 IOSchedulingClass=idle
 CPUWeight=10

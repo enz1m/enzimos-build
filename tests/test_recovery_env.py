@@ -162,6 +162,8 @@ fi
                 kill -KILL "$PPID"
             fi
         """)
+        # The live gate fails when no restore point can make room.
+        gate = command('live-gate', 'exit 1')
         policy = command('policy', f"""
             if [[ $1 == boot-retire && $2 == auto ]]; then
                 printf 'retired\n' >> {self.retired}
@@ -196,6 +198,7 @@ fi
         self.script.write_text(source.replace('PATH=/usr/bin', f'PATH={self.bin}:/usr/bin', 1)
                                .replace('esp=/boot', f'esp={self.esp}')
                                .replace('data=/usr/lib/enzimos/recovery-env', f'data={data}')
+                               .replace('/usr/lib/enzimos-native/enzimos-live-gate', str(gate))
                                .replace('state=/var/lib/enzimos/recovery-env', f'state={self.root}/state')
                                .replace('secure=/var/lib/enzimos-control/secure-boot/config.json',
                                         f'secure={self.root}/secure')
@@ -229,6 +232,25 @@ fi
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('will resume after reboot', result.stdout)
         self.assertEqual(self.events.read_text().split(), ['ready'])
+        self.assertEqual(self.entry.read_text(), self.old)
+
+    def test_package_lock_taken_during_the_build_defers_and_cleans_destination(self):
+        self.available.write_text('4194304\n')
+        lock = self.root/'db.lck'
+        cp = self.bin/'cp'
+        cp.write_text(cp.read_text() + f'touch {lock}\n')
+        result = self.publish()
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertFalse(self.legacy.with_name('recovery-env-a').exists())
+        self.assertEqual(self.entry.read_text(), self.old)
+
+    def test_busy_policy_defers_before_the_build(self):
+        self.available.write_text('4194304\n')
+        policy = self.bin/'policy'
+        policy.write_text('#!/usr/bin/bash\nexit 75\n')
+        result = self.publish()
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertNotIn('build', self.events.read_text().split())
         self.assertEqual(self.entry.read_text(), self.old)
 
     def test_shortage_retries_after_guarded_retirement(self):

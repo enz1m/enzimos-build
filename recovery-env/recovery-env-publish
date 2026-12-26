@@ -1,6 +1,7 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: MIT
-set -euo pipefail
+set -Eeuo pipefail
+trap 'printf "Recovery publication stopped at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 export PATH=/usr/bin
 esp=/boot
 data=/usr/lib/enzimos/recovery-env
@@ -89,23 +90,6 @@ published=$(entry_slot "$entry" || entry_slot "$previous" || true)
 if [[ -n $published ]]; then
     ready
 fi
-for _ in {1..120}; do
-    [[ -e $db_lock ]] || break
-    sleep 1
-done
-[[ ! -e $db_lock ]]
-if mountpoint -q /usr/lib/modules || mountpoint -q /usr/lib/firmware; then
-    printf 'Recovery publication will resume after reboot into the installed kernel and firmware.\n'
-    ready
-    exit 0
-fi
-inventory=$(pacman -Q | sha256sum)
-inventory=${inventory%% *}
-recheck_inventory() {
-    local current
-    current=$(pacman -Q | sha256sum)
-    [[ ${current%% *} == "$inventory" && ! -e $db_lock ]]
-}
 
 case $published in
     a) src=$root-a; slot=b ;;
@@ -113,6 +97,112 @@ case $published in
     *) src=$root; slot=a ;;
 esac
 dst=$root-$slot
+
+slot_referenced() {
+    local path=${1#"$esp"} result
+    local -a entries
+    shopt -s nullglob
+    entries=("$esp"/loader/entries/*.conf)
+    shopt -u nullglob
+    if [[ -f $esp/loader/loader.conf ]]; then
+        entries+=("$esp/loader/loader.conf")
+    fi
+    if [[ -f $esp/limine/limine.conf ]]; then
+        entries+=("$esp/limine/limine.conf")
+    fi
+    if (( ${#entries[@]} )); then
+        if grep -iF -- "$path/" "${entries[@]}" >/dev/null; then
+            return 0
+        else
+            result=$?
+            (( result == 1 )) || return "$result"
+        fi
+    fi
+    return 1
+}
+
+remove_slot_files() {
+    local dir=$1 name
+    for name in "${images[@]}"; do
+        [[ ! -e $dir/$name ]] || unlink "$dir/$name"
+        [[ ! -e $dir/.$name.new ]] || unlink "$dir/.$name.new"
+    done
+    rmdir "$dir"
+    sync -f "$esp"
+}
+
+clear_slot() {
+    local dir=$1 path=${1#"$esp"} status=0
+    [[ -d $dir ]] || return 0
+    if slot_referenced "$dir"; then
+        printf 'Recovery path is still referenced by a boot entry: %s\n' "$path" >&2
+        return 1
+    else
+        status=$?
+        (( status == 1 )) || return "$status"
+    fi
+    remove_slot_files "$dir"
+}
+
+copied_dst=false
+defer_busy() {
+    printf '%s\n' "$1"
+    if [[ $copied_dst == true ]]; then
+        clear_slot "$dst"
+        copied_dst=false
+    fi
+    flock -u 9
+    ready
+    exit 75
+}
+require_packages_idle() {
+    if [[ -e $db_lock || -L $db_lock ]]; then
+        defer_busy 'Recovery publication deferred while a backup or update holds the package database lock.'
+    fi
+}
+run_policy() {
+    local status=0
+    require_packages_idle
+    "$policy" "$@" || status=$?
+    if (( status == 75 )); then
+        defer_busy 'Recovery publication deferred because the system policy is busy.'
+    fi
+    return "$status"
+}
+
+require_packages_idle
+# Backups verify the boot tree. Reclaim abandoned slots only after checking their lock.
+for leftover in "$root-a" "$root-b" "$root"; do
+    [[ -d $leftover ]] || continue
+    if [[ -n $published && $leftover == "$src" ]]; then
+        continue
+    fi
+    if slot_referenced "$leftover"; then
+        continue
+    else
+        status=$?
+        (( status == 1 )) || exit "$status"
+    fi
+    remove_slot_files "$leftover"
+done
+
+if mountpoint -q /usr/lib/modules || mountpoint -q /usr/lib/firmware; then
+    printf 'Recovery publication will resume after reboot into the installed kernel and firmware.\n'
+    ready
+    exit 0
+fi
+inventory=$(pacman -Q | sha256sum)
+inventory=${inventory%% *}
+require_packages_idle
+recheck_inventory() {
+    local current
+    require_packages_idle
+    current=$(pacman -Q | sha256sum)
+    require_packages_idle
+    if [[ ${current%% *} != "$inventory" ]]; then
+        defer_busy 'Recovery publication deferred because the installed packages changed during the run.'
+    fi
+}
 
 # Whether the BIOS menu starts recovery from a slot other than the published one.
 menu_differs() {
@@ -130,36 +220,9 @@ finish_later() {
 # Point the main entry at the chosen slot, which retires the backup. Without a
 # usable slot the publication below writes both entries afresh.
 if [[ -n $published ]] && { [[ -s $previous ]] || menu_differs; }; then
-    "$policy" secure-boot recovery-entries --slot "$published"
+    run_policy secure-boot recovery-entries --slot "$published"
     ! menu_differs || finish_later
 fi
-
-clear_slot() {
-    local dir=$1 name result path=${1#"$esp"}
-    local -a entries
-    shopt -s nullglob
-    entries=("$esp"/loader/entries/*.conf)
-    shopt -u nullglob
-    [[ -d $dir ]] || return 0
-    if [[ -f $esp/limine/limine.conf ]]; then
-        entries+=("$esp/limine/limine.conf")
-    fi
-    if (( ${#entries[@]} )); then
-        if grep -iF -- "$path/" "${entries[@]}" >/dev/null; then
-            printf 'Recovery path is still referenced by a boot entry: %s\n' "$path" >&2
-            return 1
-        else
-            result=$?
-            (( result == 1 )) || return "$result"
-        fi
-    fi
-    for name in "${images[@]}"; do
-        [[ ! -e $dir/$name ]] || unlink "$dir/$name"
-        [[ ! -e $dir/.$name.new ]] || unlink "$dir/.$name.new"
-    done
-    rmdir "$dir"
-    sync -f "$esp"
-}
 
 # Free ESP space for a new copy: retire legacy boot files, then let the live
 # gate drop old restore points it may remove. Without enough room the refresh
@@ -168,27 +231,16 @@ make_room() {
     local needed=$1 free status
     free=$(df -B1 --output=avail "$esp" | tail -n 1)
     if (( free < needed )); then
-        for _ in {1..120}; do
-            if "$policy" boot-retire auto; then
-                break
-            else
-                status=$?
-                (( status == 75 )) || exit "$status"
-                sleep 1
-            fi
-        done
+        run_policy boot-retire auto || exit "$?"
         recheck_inventory
         free=$(df -B1 --output=avail "$esp" | tail -n 1)
         if (( free < needed )) && [[ -x $live_gate ]]; then
-            for _ in {1..120}; do
-                if "$live_gate" reserve-recovery-publication "$needed"; then
-                    break
-                else
-                    status=$?
-                    (( status == 75 )) || break
-                    sleep 1
-                fi
-            done
+            status=0
+            "$live_gate" reserve-recovery-publication "$needed" || status=$?
+            if (( status == 75 )); then
+                defer_busy 'Recovery publication deferred because the system policy is busy.'
+            fi
+            # Without enough room the gate fails; the check below records and skips it.
             recheck_inventory
             free=$(df -B1 --output=avail "$esp" | tail -n 1)
         fi
@@ -209,7 +261,7 @@ inputs() {
 }
 refresh_signed_entries() {
     if [[ -e $secure ]]; then
-        "$policy" secure-boot recovery-entries
+        run_policy secure-boot recovery-entries
     fi
 }
 
@@ -219,7 +271,7 @@ if [[ -n $published ]] && "$builder" --matches "$state/publication.json" "$work/
     if [[ -e $secure ]]; then
         refresh_signed_entries
     else
-        "$policy" secure-boot recovery-entries --slot "$published"
+        run_policy secure-boot recovery-entries --slot "$published"
     fi
     # A cut can leave an unreferenced copy that later updates need the ESP space for.
     clear_slot "$dst"
@@ -237,6 +289,11 @@ if [[ -r $state/space-needed ]]; then
         ready
         exit 78
     fi
+fi
+# Defer before the costly build while other work holds the system. Any other
+# failure is left to the publication below, which a fresh copy may repair.
+if [[ -n $published ]]; then
+    run_policy secure-boot recovery-entries --slot "$published" || :
 fi
 mkdir "$work/images"
 unshare --mount --propagation private env -i PATH=/usr/bin LANG=C.UTF-8 TZ=UTC \
@@ -279,6 +336,8 @@ if [[ $changed == true || -z $published ]]; then
         exit 78
     fi
     rm -f -- "$state/space-needed"
+    recheck_inventory
+    copied_dst=true
     mkdir "$dst"
     for index in "${!images[@]}"; do
         cp "${sources[index]}" "$dst/${images[index]}"
@@ -286,14 +345,15 @@ if [[ $changed == true || -z $published ]]; then
     done
     sync -f "$dst"
     recheck_inventory
-    "$policy" secure-boot recovery-entries --slot "$slot"
+    run_policy secure-boot recovery-entries --slot "$slot"
     [[ $(entry_slot "$entry") == "$slot" ]]
+    copied_dst=false
     old=$src
     src=$dst
     ! menu_differs || finish_later
     clear_slot "$old"
 else
-    "$policy" secure-boot recovery-entries --slot "$published"
+    run_policy secure-boot recovery-entries --slot "$published"
     clear_slot "$dst"
     if [[ $src != "$root" && -d $root ]]; then
         clear_slot "$root"
