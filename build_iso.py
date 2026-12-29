@@ -84,7 +84,7 @@ INSIDE = Path('/work')
 
 # Raise both minimums together. The layout must identify the installer revision.
 MINIMUM_COMPONENTS = {
-    'enzimos-desktop-runtime': '0.1.0-115',
+    'enzimos-desktop-runtime': '0.1.0-116',
     'enzimos-native-policy': '0.1.0-264',
     'enzimos-recovery-env': '0.1.0-32',
     'enzimos-native-runtime': '0.2.1-94',
