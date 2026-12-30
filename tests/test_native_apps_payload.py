@@ -65,6 +65,7 @@ class NativePayload(unittest.TestCase):
         links = {'timer-link': ('usr/lib/systemd/system', 'timers.target.wants', 'enzimos-flatpak-update.timer', True),
                  'foreign-link': ('usr/lib/systemd/system', 'timers.target.wants', 'enzimos-flatpak-update.timer', False),
                  'session-link': ('usr/lib/systemd/user', 'enzimos-session.target.wants', 'enzimos-mountd.service', True),
+                 'session-timer': ('usr/lib/systemd/user', 'enzimos-session.target.wants', 'enzimos-assistant-prepare.timer', True),
                  'default-target-link': ('usr/lib/systemd/user', 'default.target.wants', 'enzimos-mountd.service', True),
                  'system-service-link': ('usr/lib/systemd/system', 'multi-user.target.wants', 'enzimos-mount-boot.service', True)}
         link_path = None
@@ -176,6 +177,10 @@ class NativePayload(unittest.TestCase):
 
     # Enablement links may target only the package's own units.
     def test_a_package_may_enable_only_its_own_timer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = self.fixture(root, component="agent-harness", case="session-timer")
+            stage(report, root, "agent-harness")
         for case, allowed in (('timer-link', True), ('session-link', True), ('system-service-link', True),
                               ('foreign-link', False), ('default-target-link', False)):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:

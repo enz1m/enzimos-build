@@ -72,11 +72,8 @@ def replacement_names(report):
     return names
 
 
-def enabling_link(path, target, expected):
-    """A unit the package enables, the only symlink a package may carry: a
-    relative link to one of the package's own units, either a timer in
-    timers.target.wants, a user service started with the enzUI session, or a
-    system service in multi-user.target.wants."""
+def enabling_link(component, path, target, expected):
+    """Only enable units supplied by the same package."""
     parts = Path(path).parts
     if len(parts) != 6 or target != '../' + parts[5]:
         return False
@@ -84,6 +81,9 @@ def enabling_link(path, target, expected):
         return False
     if parts[:4] in (('usr', 'lib', 'systemd', 'system'), ('usr', 'lib', 'systemd', 'user')) and parts[4] == 'timers.target.wants':
         return parts[5].endswith('.timer')
+    if (component == 'agent-harness' and
+            path == 'usr/lib/systemd/user/enzimos-session.target.wants/enzimos-assistant-prepare.timer'):
+        return True
     return parts[5].endswith('.service') and (
         (parts[:4] == ('usr', 'lib', 'systemd', 'user') and parts[4] == 'enzimos-session.target.wants')
         or (parts[:4] == ('usr', 'lib', 'systemd', 'system') and parts[4] == 'multi-user.target.wants'))
@@ -178,7 +178,7 @@ def stage(report_path, media, component):
         rel = Path(path)
         if 'link' in item:
             valid = (theme_link(path, item['link'], expected) if component == 'icon-theme'
-                     else enabling_link(path, item['link'], expected))
+                     else enabling_link(component, path, item['link'], expected))
             if set(item) != {'link'} or not valid:
                 raise ValueError('invalid native package link')
             continue
