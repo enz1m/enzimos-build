@@ -306,6 +306,10 @@ The backup qualification tools take explicit paths. For app backups, supply
 Set `ENZIMOS_LAB_LIMITS=1` to opt in to lower-priority serial lab jobs. Set
 `ENZIMOS_BUILD_RESERVE_GIB` to reserve additional disk space.
 
+## Community
+
+Questions, ideas or something to show? Join the [enzimOS forum](https://forum.enzim.dev).
+
 ## License
 
 [MIT](LICENSE)
