@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-recovery-env
 pkgver=0.1.0
-pkgrel=32
+pkgrel=33
 pkgdesc='Build and publish the independent enzimOS recovery system'
 arch=('x86_64')
 license=('MIT')
-depends=('enzimos-native-runtime>=0.2.1-45' 'enzimos-recovery-tools>=0.2.0-13'
+depends=('enzimos-native-runtime>=0.2.1-101' 'enzimos-recovery-tools>=0.2.0-22'
          'enzimos-desktop-runtime' 'enzimos-native-policy' 'enzimos-updates-runtime' 'greetd-enzimos'
          'squashfs-tools' 'python' 'linux' 'mkinitcpio' 'plymouth' 'cifs-utils' 'noto-fonts-extra')
 source=('package_tree.py' 'build-from-system.py' 'recovery-env-publish' 'recovery-env-root.sh'
@@ -18,7 +18,7 @@ sha256sums=(
   '70f23274ea5ca9f08e5294d82f6da0c2bcc66dd49b23a286ebc1b2940c275f98'
   '59eaf604e41ae08c6c89c1719def216d1579bcdb3ff55edacd788ce8560a0881'
   '646e34e30cd0947ab8aa231d45e743fd3895e75d4d6434b9af932721eee72d57'
-  '2ef1ffb215b25d4d54c79813b9286b4e157e744c7cb0dce463a8194b4a8e4ff4'
+  '38773471c33eb04d9034826557d69893e8397e4dca0976501e0570eb62a846f2'
   '16665bb087d1c6089d855700f097dbe97bba0c4e41f8125ef058708cf6a7fba9'
   '4933e69a66cc11e7c1f1cd12bcd0234b127dd17e39726452d0020ec0d8f1306d'
   '8880903a0a1362b02a53dc51b4c0e4cc80d8cfcffca5cead4028ca172a023219'

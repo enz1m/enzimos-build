@@ -505,6 +505,28 @@ class RecoveryPrepareUnlock(unittest.TestCase):
         self.assertIn('alice:x:1000:1000:Alice:/home/alice:/bin/sh', (self.etc/'passwd').read_text())
         self.assertIn('wheel:x:998:alice', (self.etc/'group').read_text())
 
+    def test_pending_update_can_find_the_original_root_before_importing_accounts(self):
+        log = self.root/'mounts'
+        (self.bin/'mount').write_text(f'#!/usr/bin/bash\necho "$@" >> {log}\n')
+        unmount = self.bin/'umount'
+        unmount.write_text(f'#!/usr/bin/bash\necho "$1" >> {self.root}/detached\n')
+        unmount.chmod(0o755)
+        self.gate.write_text('#!/usr/bin/bash\nexit 1\n')
+        self.assertEqual(self.run_prepare('--unlock-stdin', stdin=self.expected_secret).returncode, 1)
+        self.assertEqual((self.root/'detached').read_text().splitlines(),
+                         [str(self.root/name) for name in ('control', 'top', 'boot')])
+        log.unlink()
+        self.gate.write_text(f"""#!/usr/bin/bash
+            set -eu
+            grep -q 'ro,rescue=nologreplay,.*subvolid=5 ' {log}
+            grep -q 'ro,rescue=nologreplay,.*subvol=enzimos-control ' {log}
+            echo restored-original
+        """)
+        result = self.run_prepare('--unlock-stdin', stdin=self.expected_secret)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(log.read_text(), r'ro,rescue=nologreplay,.*subvol=restored-original ')
+        self.assertIn('wheel:x:998:alice', (self.etc/'group').read_text())
+
     def test_unlock_stdin_backs_off_after_repeated_failures(self):
         slept = self.root/'slept'
         (self.bin/'sleep').write_text(f'#!/usr/bin/bash\necho "$1" >> {slept}\n')

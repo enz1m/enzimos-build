@@ -78,15 +78,27 @@ fi
 top=/run/enzimos/recovery-top
 install -d -m 0700 /run/enzimos "$top" /var/lib/enzimos-control
 mkdir -p "$installed/root" /boot
-mount -t vfat -o ro,nodev,nosuid,noexec "$esp" /boot || exit 1
+mounted=()
+mount_view() {
+	mount "$@" || return 1
+	mounted+=("${!#}")
+}
+detach() {
+	local i
+	for ((i=${#mounted[@]}-1; i>=0; i--)); do
+		umount "${mounted[i]}"
+	done
+}
+trap detach EXIT
+mount_view -t vfat -o ro,nodev,nosuid,noexec "$esp" /boot || exit 1
+mount_view -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvolid=5 "$device" "$top" || exit 1
+mount_view -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol=enzimos-control "$device" /var/lib/enzimos-control || exit 1
 # Use the same boot selection as the restore policy before importing administrators.
 root_subvol=$(/usr/lib/enzimos-native/enzimos-live-gate recovery-default-root) || exit 1
 [[ $root_subvol =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,80}$ ]] || exit 1
-mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvolid=5 "$device" "$top" || exit 1
-mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol="$root_subvol" "$device" "$installed/root" || exit 1
+mount_view -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol="$root_subvol" "$device" "$installed/root" || exit 1
 # Btrfs shares log replay options across subvolumes of the same filesystem.
-mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol=enzimos-home "$device" /home || true
-mount -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol=enzimos-control "$device" /var/lib/enzimos-control || exit 1
+mount_view -o ro,rescue=nologreplay,nodev,nosuid,noexec,subvol=enzimos-home "$device" /home || true
 if [[ -f $installed/root/etc/locale.conf ]]; then
 	install -m 0644 "$installed/root/etc/locale.conf" /etc/locale.conf
 fi
@@ -112,5 +124,6 @@ if ((${#added[@]})); then
 	sed -i "s/^\(wheel:[^:]*:[^:]*:\)\(.*\)$/\1\2${members:+,}$members/; s/^\(wheel:[^:]*:[^:]*:\),/\1/" /etc/group
 fi
 rm -f "$state/locked"
-touch "$state/attached"
+touch "$state/attached" || exit 1
+trap - EXIT
 echo "recovery: attached $root (${#added[@]} administrators)"
